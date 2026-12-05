@@ -8,7 +8,7 @@
 <body>
   <aside class="sidebar">
     <div class="brand"><div class="brand-mark">J</div><div><strong>JMY-RAS</strong><small>REMOTE ACCESS SYSTEM</small></div></div>
-    <nav id="mainNavigation" aria-label="Main navigation"><a class="active" data-nav="overview" href="#overview"><span>⌂</span> Overview</a><a data-nav="devices" href="#devices"><span>▣</span> Devices</a><a data-nav="pairing" href="#pairing"><span>⌁</span> Pair a device</a><a data-nav="host-agent" href="#host-agent"><span>▤</span> Host Agent</a><a data-nav="owner" href="#owner"><span>♙</span> Owner console</a><a data-nav="offline" href="#offline"><span>◷</span> Offline notes</a><a data-nav="audit" href="#audit"><span>◇</span> Security & audit</a></nav>
+    <nav id="mainNavigation" aria-label="Main navigation"><a class="active" data-nav="overview" href="#overview"><span>⌂</span> Overview</a><a data-nav="devices" href="#devices"><span>▣</span> Devices</a><a data-nav="pairing" href="#pairing"><span>⌁</span> Pair a device</a><a data-nav="host-agent" href="#host-agent"><span>▤</span> Host Agent</a><a data-nav="owner" href="#owner"><span>♙</span> Owner console</a><a data-nav="evidence" href="#evidence"><span>▧</span> Evidence</a><a data-nav="offline" href="#offline"><span>◷</span> Offline notes</a><a data-nav="audit" href="#audit"><span>◇</span> Security & audit</a></nav>
     <div class="sidebar-foot"><span class="dot"></span> Local host dashboard<small>Build 0.9.0 · Modular PWA</small></div>
   </aside>
   <main>
@@ -19,11 +19,12 @@
       <article class="stat"><div class="stat-label">CPU LOAD</div><div class="stat-value" id="cpu">—</div><div class="meter"><i id="cpuBar"></i></div></article>
       <article class="stat"><div class="stat-label">MEMORY USED</div><div class="stat-value" id="memory">—</div><div class="meter"><i id="memBar"></i></div></article>
     </section>
-    <section class="overview-links" aria-label="Feature shortcuts">
+    <section class="overview-links feature-page" data-page="overview" aria-label="Feature shortcuts">
       <a class="feature-card" href="#devices"><span class="feature-icon">▣</span><strong>Devices</strong><small>View this paired device</small></a>
       <a class="feature-card" href="#pairing"><span class="feature-icon">⌁</span><strong>Pairing</strong><small>Enroll a trusted device</small></a>
       <a class="feature-card" href="#host-agent"><span class="feature-icon">▤</span><strong>Host Agent</strong><small>Inspect host health and inventory</small></a>
-      <a class="feature-card" href="#owner"><span class="feature-icon">♙</span><strong>Owner console</strong><small>Manage devices and evidence</small></a>
+      <a class="feature-card" href="#owner"><span class="feature-icon">♙</span><strong>Owner console</strong><small>Manage registered devices</small></a>
+      <a class="feature-card" href="#evidence"><span class="feature-icon">▧</span><strong>Forensic evidence</strong><small>Acquire and verify evidence</small></a>
       <a class="feature-card" href="#offline"><span class="feature-icon">◷</span><strong>Offline notes</strong><small>Keep local operational notes</small></a>
       <a class="feature-card" href="#audit"><span class="feature-icon">◇</span><strong>Security & audit</strong><small>Review security posture</small></a>
     </section>
@@ -80,6 +81,12 @@
         <div id="ownerDeviceList" class="empty">Owner device inventory will appear after sign in.</div>
         <div class="panel-head"><h3>Recent system audit</h3></div>
         <div id="ownerAuditList" class="empty">System audit events will appear after sign in.</div>
+      </div>
+    </section>
+    <section class="panel feature-page" data-page="evidence" id="evidence">
+      <div class="panel-head"><div><span class="eyebrow">FORENSIC WORKSPACE</span><h2>Evidence collection</h2></div><span class="tag">OWNER ONLY · SHA-256</span></div>
+      <p class="muted">Sign in through Owner console before acquiring or uploading evidence. Only authorized owner sessions can use these controls.</p>
+      <div id="evidenceAdminControls" class="hidden">
         <div class="panel-head"><h3>Forensic evidence collection</h3><span class="tag">SHA-256</span></div>
         <p class="muted">Acquire a fixed, read-only metadata snapshot from the machine running this API. It is stored as a SHA-256 verified evidence item with custody history.</p>
         <button class="secondary" id="acquireSystemMetadata" type="button">Acquire system metadata</button>
@@ -92,6 +99,7 @@
         </form>
         <p id="evidenceMessage" class="muted" aria-live="polite">Sign in as owner to manage forensic evidence.</p>
         <div id="evidenceList" class="empty">Evidence inventory will appear after owner sign in.</div>
+
       </div>
     </section>
     <section class="panel feature-page" data-page="offline" id="offline"><div class="panel-head"><div><span class="eyebrow">OFFLINE-FIRST WORKSPACE</span><h2>Offline notes & sync</h2></div><span class="tag" id="connectionState">Checking connection…</span></div>
