@@ -122,6 +122,19 @@ Owner evidence endpoints:
 
 Collection, verification, download, and custody-note actions are recorded in the evidence custody table and system audit log. Custody events are linked using SHA-256 previous-event and current-event hashes; the owner can verify the chain and detect altered or removed/inserted events. This is tamper-evident, not tamper-proof: an administrator able to rewrite the database and recompute the entire chain could still alter local records. It is not an independently signed evidence ledger. Protect the database and evidence directory with separate backups and filesystem access controls. Use HTTPS for any upload or download over a network. This is an initial evidence intake workflow, not a substitute for validated forensic acquisition, write-blocking, or an organization's formal evidence-handling procedure.
 
+## Forensic system metadata acquisition (v0.8.0)
+
+An owner-only, read-only acquisition endpoint collects a fixed allowlist of metadata from the machine running the API and stores the resulting JSON as a normal evidence item:
+
+```bash
+curl -X POST http://127.0.0.1:8000/api/owner/acquisition/system \
+  -H "Authorization: Bearer OWNER_TOKEN"
+```
+
+The response includes the evidence ID, acquisition timestamp, byte size, SHA-256 digest, and included/excluded scope. Retrieve the manifest with `GET /api/owner/evidence/{evidence_id}`, verify its bytes with `POST /api/owner/evidence/{evidence_id}/verify`, and validate its custody chain with `POST /api/owner/evidence/{evidence_id}/verify-custody`.
+
+The collector records hostname, OS identity/release, architecture, processor description, Python version, logical CPU count, and total memory. It does not read user files, environment variables, credentials, process command lines, browser data, or network traffic. Acquisition runs on the API server host, not on a paired remote device. The output is metadata collection, not a forensic disk image or a validated forensic acquisition. SHA-256 detects content changes relative to the stored manifest; it does not independently prove the host metadata was truthful. Keep the owner token private and use HTTPS on any network.
+
 ## Roadmap
 1. Offline-first dashboard, queued notes, and authenticated synchronization
 2. Owner dashboard, device administration, and audit management
