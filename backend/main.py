@@ -6,6 +6,7 @@ import json
 import platform
 import socket
 from pathlib import Path
+from urllib.parse import unquote
 from typing import Literal
 
 import psutil
@@ -274,7 +275,9 @@ async def upload_evidence(
 ):
     """Stream a bounded evidence upload into private, owner-controlled storage."""
     try:
-        filename = evidence.validate_filename(request.headers.get("x-evidence-filename", ""))
+        filename = evidence.validate_filename(
+            unquote(request.headers.get("x-evidence-filename", ""))
+        )
         directory = evidence.evidence_directory()
     except evidence.EvidenceError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
