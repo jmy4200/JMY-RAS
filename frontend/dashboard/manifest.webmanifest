@@ -1,19 +1,67 @@
 {
   "name": "JMY Remote Access System",
   "short_name": "JMY-RAS",
-  "description": "Consent-based remote administration dashboard for authorized devices.",
-  "start_url": "/dashboard/",
+  "description": "Consent-based remote administration and digital forensics app for authorized devices.",
+  "id": "/dashboard/",
+  "start_url": "/dashboard/#overview",
   "scope": "/dashboard/",
   "display": "standalone",
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
   "orientation": "any",
   "theme_color": "#0b1220",
   "background_color": "#0b1220",
+  "categories": [
+    "productivity",
+    "utilities"
+  ],
   "icons": [
     {
       "src": "/dashboard/assets/icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
-      "purpose": "any"
+      "purpose": "any maskable"
     }
-  ]
+  ],
+  "shortcuts": [
+    {
+      "name": "Devices",
+      "short_name": "Devices",
+      "url": "/dashboard/#devices",
+      "icons": [
+        {
+          "src": "/dashboard/assets/icon.svg",
+          "sizes": "any",
+          "type": "image/svg+xml"
+        }
+      ]
+    },
+    {
+      "name": "Pair device",
+      "short_name": "Pair",
+      "url": "/dashboard/#pairing",
+      "icons": [
+        {
+          "src": "/dashboard/assets/icon.svg",
+          "sizes": "any",
+          "type": "image/svg+xml"
+        }
+      ]
+    },
+    {
+      "name": "Owner console",
+      "short_name": "Owner",
+      "url": "/dashboard/#owner",
+      "icons": [
+        {
+          "src": "/dashboard/assets/icon.svg",
+          "sizes": "any",
+          "type": "image/svg+xml"
+        }
+      ]
+    }
+  ],
+  "prefer_related_applications": false
 }
