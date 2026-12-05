@@ -169,12 +169,15 @@ $("generateCode").onclick = async () => {
   button.disabled = true;
   button.textContent = "Generating…";
   try {
-    const result = await api("/api/pairing/code", { method: "POST" });
+    const ownerToken = sessionStorage.getItem(OWNER_TOKEN_KEY);
+    const result = ownerToken
+      ? await ownerRequest("/api/owner/pairing/code", { method: "POST" })
+      : await api("/api/pairing/code", { method: "POST" });
     $("pairCode").textContent = result.pairing_code;
     $("expiry").textContent = "Expires in " + result.expires_in_seconds + " seconds. Keep it private.";
     $("codeBox").classList.remove("hidden");
   } catch (error) {
-    alert("Generate from this host using localhost. " + error.message);
+    alert("On a hosted dashboard, sign in as owner before generating a pairing code. On a local dashboard, generate it from the host computer. " + error.message);
   } finally {
     button.disabled = false;
     button.textContent = "＋ Generate pairing code";
