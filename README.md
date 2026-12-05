@@ -116,10 +116,11 @@ Owner evidence endpoints:
 - `GET /api/owner/evidence` — list evidence metadata.
 - `GET /api/owner/evidence/{evidence_id}` — retrieve the evidence manifest metadata and custody history.
 - `POST /api/owner/evidence/{evidence_id}/verify` — recompute SHA-256 and compare the digest and size with the collection record.
+- `POST /api/owner/evidence/{evidence_id}/verify-custody` — validate the SHA-256 hash chain linking custody events.
 - `GET /api/owner/evidence/{evidence_id}/download` — download the original evidence; the action is added to custody history.
 - `POST /api/owner/evidence/{evidence_id}/custody-note` — append an operator custody note.
 
-Collection, verification, download, and custody-note actions are recorded in the evidence custody table and system audit log. These records are append-only through the application API, but the current SQLite deployment is not a cryptographically immutable or independently signed evidence ledger. Protect the database and evidence directory with separate backups and filesystem access controls. Use HTTPS for any upload or download over a network. This is an initial evidence intake workflow, not a substitute for validated forensic acquisition, write-blocking, or an organization's formal evidence-handling procedure.
+Collection, verification, download, and custody-note actions are recorded in the evidence custody table and system audit log. Custody events are linked using SHA-256 previous-event and current-event hashes; the owner can verify the chain and detect altered or removed/inserted events. This is tamper-evident, not tamper-proof: an administrator able to rewrite the database and recompute the entire chain could still alter local records. It is not an independently signed evidence ledger. Protect the database and evidence directory with separate backups and filesystem access controls. Use HTTPS for any upload or download over a network. This is an initial evidence intake workflow, not a substitute for validated forensic acquisition, write-blocking, or an organization's formal evidence-handling procedure.
 
 ## Roadmap
 1. Offline-first dashboard, queued notes, and authenticated synchronization
