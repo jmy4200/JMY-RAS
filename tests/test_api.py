@@ -16,7 +16,7 @@ def test_home(client):
     response = client.get("/")
     assert response.status_code == 200
     assert response.json()["system"] == "JMY-RAS"
-    assert response.json()["version"] == "0.8.2"
+    assert response.json()["version"] == "0.8.3"
 
 
 def test_health(client):
