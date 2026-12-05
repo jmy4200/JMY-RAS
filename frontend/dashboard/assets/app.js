@@ -35,7 +35,7 @@ function showPage(page,updateHistory=false){
  $("pageTitle").textContent=PAGE_META[page][0];$("pageDescription").textContent=PAGE_META[page][1];
  document.title=PAGE_META[page][0]+" | JMY-RAS";
  if(updateHistory&&location.hash!=="#"+page)history.pushState(null,"","#"+page);
- window.scrollTo({top:0,behavior:"instant"});
+ window.scrollTo({top:0,behavior:"auto"});
 }
 document.querySelectorAll("[data-nav],.feature-card").forEach(link=>{
  link.addEventListener("click",event=>{
@@ -536,8 +536,6 @@ async function refreshOwnerDashboard() {
   try {
     await ownerRequest("/api/owner/me");
     $("ownerAdminControls").classList.remove("hidden");
-  $("evidenceAdminControls").classList.remove("hidden");
-    $("evidenceAdminControls").classList.remove("hidden");
     $("evidenceAdminControls").classList.remove("hidden");
     setOwnerStatus("Owner authenticated", "");
     await loadOwnerDevices();
