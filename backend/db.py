@@ -94,6 +94,18 @@ def init_db():
             ON audit_events(device_id, id);
         """)
 
+        custody_columns = {
+            row["name"] for row in conn.execute("PRAGMA table_info(evidence_custody)")
+        }
+        if "previous_hash" not in custody_columns:
+            conn.execute(
+                "ALTER TABLE evidence_custody ADD COLUMN previous_hash TEXT NOT NULL DEFAULT ''"
+            )
+        if "event_hash" not in custody_columns:
+            conn.execute(
+                "ALTER TABLE evidence_custody ADD COLUMN event_hash TEXT NOT NULL DEFAULT ''"
+            )
+
         # Migrate databases created before device revocation was introduced.
         device_columns = {
             row["name"] for row in conn.execute("PRAGMA table_info(devices)")
