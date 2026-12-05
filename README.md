@@ -3,7 +3,7 @@
 Cross-platform, consent-based remote administration and digital forensics toolkit. Early development scaffold.
 
 ## Current status
-**Dashboard/backend v0.5.0 + Linux host agent v0.1.0.** The project includes an offline-first dashboard, LAN pairing, authenticated read-only Linux host monitoring, optional owner authentication, owner device administration, audit review, and an initial owner-only forensic evidence intake API with SHA-256 verification and custody records. Screen capture, keyboard/mouse control, terminal access, and file transfer are not implemented.
+**Dashboard/backend v0.8.1 + Linux host agent v0.1.0.** The project includes an offline-first dashboard, LAN pairing, authenticated read-only Linux host monitoring, optional owner authentication, owner device administration, audit review, and an initial owner-only forensic evidence intake API with SHA-256 verification and custody records. Screen capture, keyboard/mouse control, terminal access, and file transfer are not implemented.
 
 ## Linux host agent (v0.1.0)
 
@@ -160,3 +160,20 @@ uvicorn backend.main:app --host 127.0.0.1 --port 8000
 Open the dashboard on the same computer: **http://127.0.0.1:8000/dashboard/**
 
 The dashboard displays host health, operating system, CPU and memory usage; generates local one-time pairing codes; and can show the authenticated device's own record when supplied its paired bearer token. It does not expose other devices' inventory or audit activity. After pairing, the token is retained in the current browser tab session so a page refresh does not immediately lose it. Closing the tab clears that session; never share the token in screenshots or chat. It is a development interface. The prototype uses HTTP and does not implement remote screen viewing or input control. On Android, the current HTTP LAN URL is not a secure context for service-worker offline installation; HTTPS setup is a required next step for reliable offline reopening. Do not expose it to the public internet.
+
+
+## Render preview deployment
+
+The repository includes a Render Blueprint for a lightweight preview deployment. It configures the FastAPI service to bind to Render's assigned `$PORT` and uses `/api/health` as the deployment health check.
+
+Preview URL: https://jmy-ras-preview.onrender.com/dashboard/
+
+### Preview limitations
+
+- The preview is a public development demonstration, not a production remote-administration service.
+- Owner administration remains disabled until a private `JMY_OWNER_PASSWORD_HASH` secret is configured in the Render service environment. Generate it locally with `python -m backend.owner_password`; never commit the hash.
+- Render's Free web-service filesystem is ephemeral. SQLite records and uploaded evidence may be lost when the service restarts, redeploys, or is suspended. Do not upload real forensic evidence or rely on the preview for records that must be preserved.
+- Do not expose pairing or host-agent credentials to untrusted users. Remote control is not implemented.
+- Production operation requires persistent database and evidence storage, hardened authentication, access restrictions, backups, and a reviewed deployment configuration.
+
+The preview health endpoint is `/api/health`; interactive API documentation is available at `/docs`.
