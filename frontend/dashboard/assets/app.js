@@ -521,6 +521,27 @@ $("ownerLogout").onclick = async () => {
 };
 $("ownerRefresh").onclick = refreshOwnerDashboard;
 
+$("acquireSystemMetadata").addEventListener("click", async () => {
+  const button = $("acquireSystemMetadata");
+  button.disabled = true;
+  button.textContent = "Acquiring metadata…";
+  $("acquisitionMessage").textContent = "Collecting the documented read-only system metadata allowlist and registering its SHA-256 evidence manifest…";
+  try {
+    const result = await ownerRequest("/api/owner/acquisition/system", { method: "POST" });
+    $("acquisitionMessage").textContent =
+      "Acquisition saved. Evidence ID: " + result.evidence_id +
+      " · SHA-256: " + result.sha256 +
+      " · " + result.size_bytes + " bytes. Scope: system metadata only.";
+    await loadOwnerEvidence();
+    await loadOwnerAudit();
+  } catch (error) {
+    $("acquisitionMessage").textContent = "Metadata acquisition failed: " + error.message;
+  } finally {
+    button.disabled = false;
+    button.textContent = "Acquire system metadata";
+  }
+});
+
 $("evidenceUploadForm").addEventListener("submit", async event => {
   event.preventDefault();
   const file = $("evidenceFile").files[0];
