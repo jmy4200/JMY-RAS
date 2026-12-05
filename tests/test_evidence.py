@@ -193,25 +193,31 @@ def test_custody_hash_chain_detects_database_tampering(tmp_path, monkeypatch):
         client.__exit__(None, None, None)
 
 
-def test_legacy_empty_custody_chain_is_initialized_once(tmp_path, monkeypatch):
+def test_custody_chain_migration_marker_prevents_silent_reinitialization(tmp_path, monkeypatch):
     client, headers = owner_client(tmp_path, monkeypatch)
     try:
         uploaded = client.post(
             "/api/owner/evidence",
-            content=b"legacy evidence sample",
-            headers={**headers, "X-Evidence-Filename": "legacy.bin"},
+            content=b"chain migration marker sample",
+            headers={**headers, "X-Evidence-Filename": "marker.bin"},
         )
         evidence_id = uploaded.json()["evidence_id"]
         with db.connect() as conn:
+            marker = conn.execute(
+                "SELECT 1 FROM schema_migrations WHERE version=?",
+                ("evidence_custody_hash_chain_v1",),
+            ).fetchone()
+            assert marker is not None
             conn.execute(
                 """UPDATE evidence_custody SET previous_hash='',event_hash=''
                    WHERE evidence_id=?""",
                 (evidence_id,),
             )
 
+        # Startup migration must not silently rebuild a chain after it was
+        # initialized once; that would hide tampering with its stored hashes.
         evidence.migrate_custody_chain()
         result = evidence.verify_custody_chain(evidence_id)
-        assert result["chain_valid"] is True
-        assert result["event_count"] == 1
+        assert result["chain_valid"] is False
     finally:
         client.__exit__(None, None, None)
