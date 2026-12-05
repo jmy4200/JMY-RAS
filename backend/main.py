@@ -574,6 +574,8 @@ def owner_acquire_system_metadata(response: Response, owner=Depends(current_owne
             os.close(descriptor)
 
     record_owner_action("forensic_system_metadata_acquired", owner["id"])
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Pragma"] = "no-cache"
     return {
         "evidence_id": evidence_id,
         "filename": "system_metadata.json",
