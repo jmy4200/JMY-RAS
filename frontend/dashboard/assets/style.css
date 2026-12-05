@@ -41,3 +41,5 @@ nav a{display:flex;align-items:center;gap:12px}nav a span{width:20px;text-align:
  .panel{padding:16px}footer{padding-bottom:10px}
 }
 @media(max-width:360px){nav a{font-size:8px}.overview-links{gap:7px}.feature-card{padding:10px}}
+
+@media(max-width:700px){nav a{min-width:48px}}
