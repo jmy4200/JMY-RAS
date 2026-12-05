@@ -1,7 +1,5 @@
 import os
-import stat
 from urllib.error import HTTPError
-from io import BytesIO
 
 import pytest
 
@@ -46,23 +44,69 @@ def test_host_agent_client_sends_server_side_bearer_token(monkeypatch, tmp_path)
     class FakeResponse:
         def __enter__(self):
             return self
+
         def __exit__(self, *args):
             return False
-        def read(self):
+
+        def read(self, size=-1):
+            captured["read_size"] = size
             return b'{"status":"healthy","agent_version":"0.1.0"}'
 
-    def fake_urlopen(request, timeout):
-        captured["url"] = request.full_url
-        captured["authorization"] = request.get_header("Authorization")
-        captured["timeout"] = timeout
-        return FakeResponse()
+    class FakeOpener:
+        def open(self, request, timeout):
+            captured["url"] = request.full_url
+            captured["authorization"] = request.get_header("Authorization")
+            captured["timeout"] = timeout
+            return FakeResponse()
 
-    monkeypatch.setattr("backend.host_agent_client.urlopen", fake_urlopen)
+    def fake_build_opener(handler):
+        captured["redirect_handler"] = type(handler).__name__
+        return FakeOpener()
+
+    monkeypatch.setattr("backend.host_agent_client.build_opener", fake_build_opener)
     result = fetch_host_agent("/health")
     assert result["status"] == "healthy"
     assert captured["url"] == "http://100.86.190.101:8765/health"
     assert captured["authorization"] == "Bearer " + "t" * 60
     assert captured["timeout"] == 3
+    assert captured["read_size"] == 1024 * 1024 + 1
+    assert captured["redirect_handler"] == "_RejectRedirects"
+
+
+def test_host_agent_rejects_redirects(monkeypatch, tmp_path):
+    configure_agent(monkeypatch, tmp_path)
+
+    class FakeOpener:
+        def open(self, request, timeout):
+            # A no-redirect opener surfaces the redirect as HTTPError rather
+            # than following it with the Authorization header.
+            raise HTTPError(request.full_url, 302, "Found", {"Location": "https://example.com/steal"}, None)
+
+    monkeypatch.setattr("backend.host_agent_client.build_opener", lambda handler: FakeOpener())
+    with pytest.raises(HostAgentUnavailable, match="redirects are not allowed"):
+        fetch_host_agent("/health")
+
+
+def test_host_agent_rejects_oversized_response(monkeypatch, tmp_path):
+    configure_agent(monkeypatch, tmp_path)
+
+    class FakeResponse:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self, size=-1):
+            return b"x" * size
+
+    class FakeOpener:
+        def open(self, request, timeout):
+            return FakeResponse()
+
+    monkeypatch.setattr("backend.host_agent_client.build_opener", lambda handler: FakeOpener())
+    with pytest.raises(HostAgentUnavailable, match="1 MiB limit"):
+        fetch_host_agent("/health")
 
 
 def test_host_agent_token_file_permissions_are_enforced(monkeypatch, tmp_path):
@@ -80,9 +124,10 @@ def test_host_agent_rejects_unknown_endpoint(monkeypatch):
 def test_host_agent_upstream_unauthorized_is_not_exposed(monkeypatch, tmp_path):
     configure_agent(monkeypatch, tmp_path)
 
-    def fake_urlopen(request, timeout):
-        raise HTTPError(request.full_url, 401, "Unauthorized", {}, None)
+    class FakeOpener:
+        def open(self, request, timeout):
+            raise HTTPError(request.full_url, 401, "Unauthorized", {}, None)
 
-    monkeypatch.setattr("backend.host_agent_client.urlopen", fake_urlopen)
+    monkeypatch.setattr("backend.host_agent_client.build_opener", lambda handler: FakeOpener())
     with pytest.raises(HostAgentUnavailable, match="rejected"):
         fetch_host_agent("/health")
