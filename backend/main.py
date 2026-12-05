@@ -115,7 +115,8 @@ def health():
 
 
 @app.get("/api/system/info", tags=["inventory"])
-def system_info():
+def system_info(device=Depends(current_device)):
+    """Return host inventory only to a paired, authenticated device."""
     memory = psutil.virtual_memory()
     return {
         "hostname": socket.gethostname(),
@@ -133,7 +134,8 @@ def system_info():
 
 
 @app.get("/api/network/lan-info", tags=["network"])
-def lan_info():
+def lan_info(device=Depends(current_device)):
+    """Return LAN connection hints only to a paired, authenticated device."""
     """Expose connection instructions, not credentials or pairing secrets."""
     return {
         "hostname": socket.gethostname(),
