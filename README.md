@@ -97,7 +97,7 @@ The dashboard includes an Owner administration panel for sign-in, device invento
 
 ## Forensic evidence collection (initial API)
 
-The initial evidence module accepts owner-authorized evidence uploads, calculates a SHA-256 digest while streaming the upload, records file size and collection time, and stores the file under a server-generated identifier. Evidence files are stored outside the web dashboard in `JMY_EVIDENCE_DIR` (default: `./evidence_store`). The directory is restricted to owner access (mode 0700) and stored files are created with mode 0600. The default evidence directory is ignored by Git.
+The initial evidence module accepts owner-authorized evidence uploads, calculates a SHA-256 digest while streaming the upload, records file size and collection time, and stores the file under a server-generated identifier. The dashboard Owner administration panel provides upload, inventory, verification, download, and custody-note controls. Evidence files are stored outside the web dashboard in `JMY_EVIDENCE_DIR` (default: `./evidence_store`). The directory is restricted to owner access (mode 0700) and stored files are created with mode 0600. The default evidence directory is ignored by Git.
 
 Uploads are raw request bodies, not multipart forms. The owner bearer token is required:
 
