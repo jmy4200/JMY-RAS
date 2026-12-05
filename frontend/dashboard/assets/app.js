@@ -2,6 +2,7 @@ const $ = id => document.getElementById(id);
 const TOKEN_KEY = "jmy_ras_session_token";
 const OWNER_TOKEN_KEY = "jmy_ras_owner_session_token";
 const QUEUE_KEY = "jmy_ras_offline_queue";
+let deferredInstallPrompt = null;
 
 async function api(path, options = {}) {
   const response = await fetch(path, options);
@@ -12,6 +13,51 @@ async function api(path, options = {}) {
   }
   return response.json();
 }
+
+
+const PAGE_META = {
+ overview:["Control Center","System overview and shortcuts to each feature."],
+ devices:["This device","Manage this browser’s paired-device session."],
+ pairing:["Device pairing","Enroll a trusted device using a one-time code."],
+ "host-agent":["Host Agent","Authenticated host health and read-only inventory."],
+ owner:["Owner console","Owner-only device administration and forensic evidence."],
+ offline:["Offline notes","Create and synchronize local operational notes."],
+ audit:["Security & audit","Review transport security and system safeguards."]
+};
+function showPage(page,updateHistory=false){
+ if(!Object.prototype.hasOwnProperty.call(PAGE_META,page)) page="overview";
+ document.querySelectorAll("[data-page]").forEach(section=>{section.hidden=section.dataset.page!==page;});
+ document.querySelectorAll("[data-feature-group]").forEach(group=>{group.hidden=!group.querySelector("[data-page]:not([hidden])");});
+ document.querySelectorAll("[data-nav]").forEach(link=>{
+  const active=link.dataset.nav===page;link.classList.toggle("active",active);
+  if(active)link.setAttribute("aria-current","page");else link.removeAttribute("aria-current");
+ });
+ $("pageTitle").textContent=PAGE_META[page][0];$("pageDescription").textContent=PAGE_META[page][1];
+ document.title=PAGE_META[page][0]+" | JMY-RAS";
+ if(updateHistory&&location.hash!=="#"+page)history.pushState(null,"","#"+page);
+ window.scrollTo({top:0,behavior:"instant"});
+}
+document.querySelectorAll("[data-nav],.feature-card").forEach(link=>{
+ link.addEventListener("click",event=>{
+  const page=link.getAttribute("href").slice(1);
+  if(!Object.prototype.hasOwnProperty.call(PAGE_META,page))return;
+  event.preventDefault();showPage(page,true);
+ });
+});
+window.addEventListener("hashchange",()=>showPage(location.hash.slice(1)));
+window.addEventListener("popstate",()=>showPage(location.hash.slice(1)));
+window.addEventListener("beforeinstallprompt",event=>{
+ event.preventDefault();deferredInstallPrompt=event;$("installAppButton").textContent="↓ Install JMY-RAS";
+});
+window.addEventListener("appinstalled",()=>{
+ deferredInstallPrompt=null;$("installAppButton").textContent="✓ App installed";$("installAppButton").disabled=true;
+});
+$("installAppButton").addEventListener("click",async()=>{
+ if(!deferredInstallPrompt){$("installAppButton").textContent="Browser menu → Add to Home screen";return;}
+ deferredInstallPrompt.prompt();const choice=await deferredInstallPrompt.userChoice;
+ if(choice&&choice.outcome==="accepted")$("installAppButton").textContent="Installing…";
+ deferredInstallPrompt=null;
+});
 
 function setToken(token) {
   $("token").value = token || "";
@@ -680,6 +726,7 @@ if (savedToken) $("token").value = savedToken;
 renderQueue();
 setConnectionLabel();
 updateTransportSecurityStatus();
+showPage(location.hash.slice(1)||"overview");
 refresh();
 if (savedToken) {
   devices();
