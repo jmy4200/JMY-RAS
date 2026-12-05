@@ -212,7 +212,7 @@ def test_dashboard_is_served(client):
     response = client.get("/dashboard/")
     assert response.status_code == 200
     assert "JMY-RAS" in response.text
-    assert 'app.js?v=0.8.2' in response.text
+    assert 'app.js?v=0.8.3' in response.text
 
 
 def test_dashboard_script_contains_session_token_restore(client):
