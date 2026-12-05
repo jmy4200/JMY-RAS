@@ -42,7 +42,7 @@ from . import evidence, acquisition
 app = FastAPI(
     title="JMY Remote Access System",
     description="Consent-based remote administration and digital forensics development platform.",
-    version="0.8.2",
+    version="0.8.3",
 )
 
 
