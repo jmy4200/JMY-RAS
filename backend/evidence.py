@@ -114,9 +114,17 @@ def _append_custody(
 
 
 def migrate_custody_chain() -> None:
-    """Backfill hash chains once for custody rows created before hash chaining existed."""
+    """Backfill pre-chain custody rows once, with a persistent migration marker."""
+    migration_version = "evidence_custody_hash_chain_v1"
     with connect() as conn:
         conn.execute("BEGIN IMMEDIATE")
+        applied = conn.execute(
+            "SELECT 1 FROM schema_migrations WHERE version=?",
+            (migration_version,),
+        ).fetchone()
+        if applied:
+            return
+
         evidence_ids = conn.execute(
             "SELECT DISTINCT evidence_id FROM evidence_custody"
         ).fetchall()
@@ -127,12 +135,15 @@ def migrate_custody_chain() -> None:
                    FROM evidence_custody WHERE evidence_id=? ORDER BY id ASC""",
                 (item["evidence_id"],),
             ).fetchall()
-            # Only fully uninitialized legacy chains are migrated. A partially
-            # populated or modified chain is left untouched for verification to flag.
-            if not rows or not all(
+            if not rows:
+                continue
+            if not all(
                 not row["previous_hash"] and not row["event_hash"] for row in rows
             ):
-                continue
+                raise EvidenceError(
+                    "Custody chain migration found partially initialized records; "
+                    "manual review is required"
+                )
             previous_hash = ZERO_HASH
             for row in rows:
                 event_hash = _custody_event_hash(
@@ -146,6 +157,11 @@ def migrate_custody_chain() -> None:
                     (previous_hash, event_hash, row["id"]),
                 )
                 previous_hash = event_hash
+
+        conn.execute(
+            "INSERT INTO schema_migrations(version,applied_at) VALUES(?,?)",
+            (migration_version, utc_now()),
+        )
 
 
 def record_custody(
