@@ -16,7 +16,7 @@ def test_home(client):
     response = client.get("/")
     assert response.status_code == 200
     assert response.json()["system"] == "JMY-RAS"
-    assert response.json()["version"] == "0.8.1"
+    assert response.json()["version"] == "0.8.2"
 
 
 def test_health(client):
@@ -212,7 +212,7 @@ def test_dashboard_is_served(client):
     response = client.get("/dashboard/")
     assert response.status_code == 200
     assert "JMY-RAS" in response.text
-    assert 'app.js?v=0.8.1' in response.text
+    assert 'app.js?v=0.8.2' in response.text
 
 
 def test_dashboard_script_contains_session_token_restore(client):
@@ -232,6 +232,16 @@ def test_dashboard_exposes_owner_evidence_management(client):
     assert "/api/owner/evidence" in script.text
     assert "loadOwnerEvidence" in script.text
 
+
+
+def test_dashboard_exposes_owner_system_metadata_acquisition(client):
+    page = client.get("/dashboard/")
+    script = client.get("/dashboard/assets/app.js")
+    assert page.status_code == 200
+    assert 'id="acquireSystemMetadata"' in page.text
+    assert "Acquire system metadata" in page.text
+    assert script.status_code == 200
+    assert "/api/owner/acquisition/system" in script.text
 
 
 def test_system_acquisition_requires_owner_authentication(client):
