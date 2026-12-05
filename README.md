@@ -3,7 +3,7 @@
 Cross-platform, consent-based remote administration and digital forensics toolkit. Early development scaffold.
 
 ## Current status
-**Dashboard/backend v0.8.1 + Linux host agent v0.1.0.** The project includes an offline-first dashboard, LAN pairing, authenticated read-only Linux host monitoring, optional owner authentication, owner device administration, audit review, and an initial owner-only forensic evidence intake API with SHA-256 verification and custody records. Screen capture, keyboard/mouse control, terminal access, and file transfer are not implemented.
+**Dashboard/backend v0.8.2 + Linux host agent v0.1.0.** The project includes an offline-first dashboard, LAN pairing, authenticated read-only Linux host monitoring, optional owner authentication, owner device administration, audit review, and an initial owner-only forensic evidence intake API with SHA-256 verification and custody records. Screen capture, keyboard/mouse control, terminal access, and file transfer are not implemented.
 
 ## Linux host agent (v0.1.0)
 
@@ -93,7 +93,7 @@ Owner API:
 
 Owner login is limited to five failed attempts per source address in a 15-minute window. Owner session tokens are stored as hashes, expire after eight hours, and are returned with no-store cache headers. Successful owner logins, logouts, device inventory access, audit review, and device revocations are recorded in the system audit trail. Device tokens cannot access owner endpoints. Keep the owner password and session token private, and use HTTPS before operating over any network you do not fully trust.
 
-The dashboard includes an Owner administration panel for sign-in, device inventory, revocation, and recent audit review. The same protected endpoints are documented at `/docs`.
+The dashboard includes an Owner administration panel for sign-in, device inventory, revocation, recent audit review, and owner-authorized device pairing from a hosted dashboard. The panel also exposes read-only system metadata acquisition into the evidence inventory. The same protected endpoints are documented at `/docs`.
 
 
 ## Forensic evidence collection (initial API)
