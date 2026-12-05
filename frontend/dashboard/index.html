@@ -2,24 +2,32 @@
 <html lang="en">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#0b1220"><meta name="description" content="JMY-RAS consent-based remote access dashboard"><link rel="manifest" href="/dashboard/manifest.webmanifest"><link rel="icon" href="/dashboard/assets/icon.svg" type="image/svg+xml"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="JMY-RAS"><title>JMY-RAS | Control Center</title>
-  <link rel="stylesheet" href="/dashboard/assets/style.css?v=0.8.3">
+  <meta name="theme-color" content="#0b1220"><meta name="description" content="JMY-RAS consent-based remote access dashboard"><link rel="manifest" href="/dashboard/manifest.webmanifest"><link rel="icon" href="/dashboard/assets/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/dashboard/assets/icon.svg"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="JMY-RAS"><title>JMY-RAS | Control Center</title>
+  <link rel="stylesheet" href="/dashboard/assets/style.css?v=0.9.0">
 </head>
 <body>
   <aside class="sidebar">
     <div class="brand"><div class="brand-mark">J</div><div><strong>JMY-RAS</strong><small>REMOTE ACCESS SYSTEM</small></div></div>
-    <nav><a class="active" href="#overview">◈ &nbsp; Overview</a><a href="#devices">▣ &nbsp; Devices</a><a href="#pairing">⌁ &nbsp; Pair a device</a><a href="#host-agent">▤ &nbsp; Host Agent</a><a href="#offline">◷ &nbsp; Offline notes</a><a href="#evidence">▧ &nbsp; Forensic evidence</a><a href="#audit">≡ &nbsp; Audit & security</a></nav>
-    <div class="sidebar-foot"><span class="dot"></span> Local host dashboard<small>Build 0.5.0 · Host monitoring preview</small></div>
+    <nav id="mainNavigation" aria-label="Main navigation"><a class="active" data-nav="overview" href="#overview"><span>⌂</span> Overview</a><a data-nav="devices" href="#devices"><span>▣</span> Devices</a><a data-nav="pairing" href="#pairing"><span>⌁</span> Pair a device</a><a data-nav="host-agent" href="#host-agent"><span>▤</span> Host Agent</a><a data-nav="owner" href="#owner"><span>♙</span> Owner console</a><a data-nav="offline" href="#offline"><span>◷</span> Offline notes</a><a data-nav="audit" href="#audit"><span>◇</span> Security & audit</a></nav>
+    <div class="sidebar-foot"><span class="dot"></span> Local host dashboard<small>Build 0.9.0 · Modular PWA</small></div>
   </aside>
   <main>
-    <header><div><span class="eyebrow">SYSTEM CONSOLE</span><h1>Control Center</h1><p>Monitor your host and manage trusted device pairing.</p></div><div class="status-pill"><span class="dot"></span><span id="statusText">Connecting…</span></div></header>
-    <section class="stats">
+    <header><div><span class="eyebrow">SYSTEM CONSOLE</span><h1 id="pageTitle">Control Center</h1><p id="pageDescription">System overview and shortcuts to each feature.</p></div><div class="header-actions"><button class="secondary install-button" id="installAppButton" type="button">↓ Install app</button><div class="status-pill"><span class="dot"></span><span id="statusText">Connecting…</span></div></div></header>
+    <section class="stats feature-page" id="overview" data-page="overview">
       <article class="stat"><div class="stat-label">SYSTEM STATUS</div><div class="stat-value"><span class="green">●</span> <span id="health">Checking</span></div><div class="stat-note">API health</div></article>
       <article class="stat"><div class="stat-label">OPERATING SYSTEM</div><div class="stat-value" id="os">—</div><div class="stat-note" id="host">Host information</div></article>
       <article class="stat"><div class="stat-label">CPU LOAD</div><div class="stat-value" id="cpu">—</div><div class="meter"><i id="cpuBar"></i></div></article>
       <article class="stat"><div class="stat-label">MEMORY USED</div><div class="stat-value" id="memory">—</div><div class="meter"><i id="memBar"></i></div></article>
     </section>
-    <section class="panel host-agent-panel" id="host-agent">
+    <section class="overview-links" aria-label="Feature shortcuts">
+      <a class="feature-card" href="#devices"><span class="feature-icon">▣</span><strong>Devices</strong><small>View this paired device</small></a>
+      <a class="feature-card" href="#pairing"><span class="feature-icon">⌁</span><strong>Pairing</strong><small>Enroll a trusted device</small></a>
+      <a class="feature-card" href="#host-agent"><span class="feature-icon">▤</span><strong>Host Agent</strong><small>Inspect host health and inventory</small></a>
+      <a class="feature-card" href="#owner"><span class="feature-icon">♙</span><strong>Owner console</strong><small>Manage devices and evidence</small></a>
+      <a class="feature-card" href="#offline"><span class="feature-icon">◷</span><strong>Offline notes</strong><small>Keep local operational notes</small></a>
+      <a class="feature-card" href="#audit"><span class="feature-icon">◇</span><strong>Security & audit</strong><small>Review security posture</small></a>
+    </section>
+    <section class="panel host-agent-panel feature-page" data-page="host-agent" id="host-agent">
       <div class="panel-head"><div><span class="eyebrow">LIVE HOST MONITORING</span><h2>Linux Host Agent</h2></div><div class="agent-actions"><span class="tag warning" id="hostAgentStatus">Authentication required</span><button class="secondary" id="refreshHostAgent" type="button">↻ Refresh</button></div></div>
       <p class="muted" id="hostAgentMessage">Enter a paired device bearer token in This device, then select “Use token” to load authenticated host information.</p>
       <div class="agent-metrics">
@@ -36,8 +44,8 @@
         <div><h3>Security posture</h3><p id="hostAgentSecurity" class="muted">Security details will appear after authentication.</p></div>
       </div>
     </section>
-    <section class="grid">
-      <article class="panel" id="pairing"><div class="panel-head"><div><span class="eyebrow">SECURE ENROLLMENT</span><h2>Pair a new device</h2></div><span class="tag">5 MIN EXPIRY</span></div>
+    <section class="grid feature-group" data-feature-group>
+      <article class="panel feature-page" data-page="pairing" id="pairing"><div class="panel-head"><div><span class="eyebrow">SECURE ENROLLMENT</span><h2>Pair a new device</h2></div><span class="tag">5 MIN EXPIRY</span></div>
         <p class="muted">Generate a one-time code locally, or sign in as owner to generate one from a hosted dashboard. Then enter it on the device you want to enroll.</p>
         <button id="generateCode" class="primary">＋ Generate pairing code</button>
         <div id="codeBox" class="code-box hidden"><span>ONE-TIME PAIRING CODE</span><strong id="pairCode">------</strong><p id="expiry">Expires in 300 seconds. Keep it private.</p></div>
@@ -54,12 +62,12 @@
         </form>
         <div id="claimResult" class="code-box hidden" aria-live="polite"></div>
       </article>
-      <article class="panel" id="devices"><div class="panel-head"><div><span class="eyebrow">CURRENT SESSION</span><h2>This device</h2></div><button class="secondary" id="refreshDevices">↻ Refresh</button></div>
+      <article class="panel feature-page" data-page="devices" id="devices"><div class="panel-head"><div><span class="eyebrow">CURRENT SESSION</span><h2>This device</h2></div><button class="secondary" id="refreshDevices">↻ Refresh</button></div>
         <label for="token">Paired device access token</label><p class="muted">This browser keeps the token for the current tab session, including after a page refresh.</p><div class="token-row"><input id="token" type="password" autocomplete="off" placeholder="Paste paired device bearer token"><button class="secondary" id="saveToken" type="button">Use token</button><button class="secondary" id="clearToken" type="button">Forget</button></div>
         <div id="deviceList" class="empty">Authenticate with a paired device token to view this device only.</div>
       </article>
     </section>
-    <section class="panel" id="owner">
+    <section class="panel feature-page" data-page="owner" id="owner">
       <div class="panel-head"><div><span class="eyebrow">OWNER CONTROL</span><h2>Owner administration</h2></div><span class="tag warning" id="ownerStatus">Not signed in</span></div>
       <p class="muted">Sign in with the owner password configured on this host. Owner sessions expire after eight hours. Device credentials cannot access these controls.</p>
       <form id="ownerLoginForm">
@@ -86,17 +94,17 @@
         <div id="evidenceList" class="empty">Evidence inventory will appear after owner sign in.</div>
       </div>
     </section>
-    <section class="panel" id="offline"><div class="panel-head"><div><span class="eyebrow">OFFLINE-FIRST WORKSPACE</span><h2>Offline notes & sync</h2></div><span class="tag" id="connectionState">Checking connection…</span></div>
+    <section class="panel feature-page" data-page="offline" id="offline"><div class="panel-head"><div><span class="eyebrow">OFFLINE-FIRST WORKSPACE</span><h2>Offline notes & sync</h2></div><span class="tag" id="connectionState">Checking connection…</span></div>
       <p class="muted">Write operational notes without a connection. They stay on this browser until the host is reachable and an authenticated sync succeeds.</p>
       <form id="offlineNoteForm"><label for="offlineNote">New local note (maximum 500 characters)</label><input id="offlineNote" maxlength="500" placeholder="Example: Checked host status at site A" required><button class="primary" type="submit">Save note on this device</button></form>
       <div class="panel-head"><strong id="queueCount">0 notes waiting to sync</strong><button class="secondary" id="syncNow" type="button">↻ Sync now</button></div>
       <div id="offlineNotes" class="empty">No local notes yet.</div>
       <p class="muted" id="syncMessage" aria-live="polite">Local notes are stored in this browser, not on the server, until sync completes.</p>
     </section>
-    <section class="panel" id="audit"><div class="panel-head"><div><span class="eyebrow">SECURITY & TRANSPARENCY</span><h2>Security status</h2></div><span class="tag warning">DEVELOPMENT MODE</span></div>
+    <section class="panel feature-page" data-page="audit" id="audit"><div class="panel-head"><div><span class="eyebrow">SECURITY & TRANSPARENCY</span><h2>Security status</h2></div><span class="tag warning">DEVELOPMENT MODE</span></div>
       <div class="security-list"><div><span class="icon">✓</span><div><strong>Rate-limited pairing</strong><small>One-time codes expire after 5 minutes; each source is limited to 10 claims per 5-minute window.</small></div></div><div><span class="icon">✓</span><div><strong>Device data isolation</strong><small>Each paired device can view only its own inventory and audit events.</small></div></div><div><span class="icon" id="transportSecurityIcon">!</span><div><strong id="transportSecurityTitle">Checking dashboard/API transport…</strong><small id="transportSecurityDetail">Checking whether this browser connection uses HTTPS.</small></div></div><div><span class="icon">!</span><div><strong>Remote control is not enabled</strong><small>This release is dashboard + pairing foundation only.</small></div></div></div>
     </section>
     <footer>JMY-RAS · Consent-based remote administration & digital forensics <span>Made for authorized systems only.</span></footer>
   </main>
-  <script src="/dashboard/assets/app.js?v=0.8.3"></script>
+  <script src="/dashboard/assets/app.js?v=0.9.0"></script>
 </body></html>
