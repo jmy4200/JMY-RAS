@@ -534,7 +534,7 @@ app.mount("/dashboard", StaticFiles(directory=DASHBOARD_DIR, html=True), name="d
 
 
 @app.post("/api/owner/acquisition/system", tags=["forensic acquisition"])
-def owner_acquire_system_metadata(owner=Depends(current_owner)):
+def owner_acquire_system_metadata(response: Response, owner=Depends(current_owner)):
     """Acquire a fixed, read-only system metadata allowlist as a custody-tracked item."""
     payload = acquisition.collect_system_metadata()
     encoded = json.dumps(
