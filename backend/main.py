@@ -324,22 +324,14 @@ async def upload_evidence(
         media_type = media_type.split(";", 1)[0][:120] or "application/octet-stream"
         sha256 = digest.hexdigest()
         try:
-            with connect() as conn:
-                conn.execute(
-                    """INSERT INTO evidence_items
-                       (id,original_filename,storage_name,size_bytes,sha256,media_type,
-                        collected_at,collected_by)
-                       VALUES(?,?,?,?,?,?,?,?)""",
-                    (
-                        evidence_id, filename, final_path.name, total_size, sha256,
-                        media_type, collected_at, owner["id"],
-                    ),
-                )
-            evidence.record_custody(
+            evidence.register_evidence(
                 evidence_id,
-                "collected",
+                filename,
+                total_size,
+                sha256,
+                media_type,
+                collected_at,
                 owner["id"],
-                {"filename": filename, "size_bytes": total_size, "sha256": sha256},
             )
         except Exception:
             final_path.unlink(missing_ok=True)
@@ -352,6 +344,10 @@ async def upload_evidence(
         temporary_path.unlink(missing_ok=True)
         final_path.unlink(missing_ok=True)
         raise HTTPException(status_code=500, detail="Evidence could not be stored safely") from exc
+    except Exception as exc:
+        temporary_path.unlink(missing_ok=True)
+        final_path.unlink(missing_ok=True)
+        raise HTTPException(status_code=500, detail="Evidence could not be registered safely") from exc
     finally:
         if descriptor is not None:
             os.close(descriptor)
