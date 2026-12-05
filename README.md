@@ -178,3 +178,8 @@ Preview URL: https://jmy-ras-preview.onrender.com/dashboard/
 - Production operation requires persistent database and evidence storage, hardened authentication, access restrictions, backups, and a reviewed deployment configuration.
 
 The preview health endpoint is `/api/health`; interactive API documentation is available at `/docs`.
+
+
+## Dashboard v0.9.0
+
+The dashboard now uses separate feature views (Overview, Devices, Pairing, Host Agent, Owner Console, Forensic Evidence, Offline Notes, and Security & Audit) and supports installation as a Progressive Web App (PWA) from a compatible HTTPS browser. On Android, open the dashboard and use the browser's Install app or Add to Home screen option. On iOS, use Share → Add to Home Screen. This is a web app, not a native APK.
