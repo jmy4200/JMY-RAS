@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#0b1220"><meta name="description" content="JMY-RAS consent-based remote access dashboard"><link rel="manifest" href="/dashboard/manifest.webmanifest"><link rel="icon" href="/dashboard/assets/icon.svg" type="image/svg+xml"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="JMY-RAS"><title>JMY-RAS | Control Center</title>
-  <link rel="stylesheet" href="/dashboard/assets/style.css?v=0.8.2">
+  <link rel="stylesheet" href="/dashboard/assets/style.css?v=0.8.3">
 </head>
 <body>
   <aside class="sidebar">
@@ -94,9 +94,9 @@
       <p class="muted" id="syncMessage" aria-live="polite">Local notes are stored in this browser, not on the server, until sync completes.</p>
     </section>
     <section class="panel" id="audit"><div class="panel-head"><div><span class="eyebrow">SECURITY & TRANSPARENCY</span><h2>Security status</h2></div><span class="tag warning">DEVELOPMENT MODE</span></div>
-      <div class="security-list"><div><span class="icon">✓</span><div><strong>Rate-limited pairing</strong><small>One-time codes expire after 5 minutes; each source is limited to 10 claims per 5-minute window.</small></div></div><div><span class="icon">✓</span><div><strong>Device data isolation</strong><small>Each paired device can view only its own inventory and audit events.</small></div></div><div><span class="icon">!</span><div><strong>Transport encryption not configured</strong><small>Do not use on public or untrusted networks.</small></div></div><div><span class="icon">!</span><div><strong>Remote control is not enabled</strong><small>This release is dashboard + pairing foundation only.</small></div></div></div>
+      <div class="security-list"><div><span class="icon">✓</span><div><strong>Rate-limited pairing</strong><small>One-time codes expire after 5 minutes; each source is limited to 10 claims per 5-minute window.</small></div></div><div><span class="icon">✓</span><div><strong>Device data isolation</strong><small>Each paired device can view only its own inventory and audit events.</small></div></div><div><span class="icon" id="transportSecurityIcon">!</span><div><strong id="transportSecurityTitle">Checking dashboard/API transport…</strong><small id="transportSecurityDetail">Checking whether this browser connection uses HTTPS.</small></div></div><div><span class="icon">!</span><div><strong>Remote control is not enabled</strong><small>This release is dashboard + pairing foundation only.</small></div></div></div>
     </section>
     <footer>JMY-RAS · Consent-based remote administration & digital forensics <span>Made for authorized systems only.</span></footer>
   </main>
-  <script src="/dashboard/assets/app.js?v=0.8.2"></script>
+  <script src="/dashboard/assets/app.js?v=0.8.3"></script>
 </body></html>

@@ -16,7 +16,7 @@ def test_home(client):
     response = client.get("/")
     assert response.status_code == 200
     assert response.json()["system"] == "JMY-RAS"
-    assert response.json()["version"] == "0.8.2"
+    assert response.json()["version"] == "0.8.3"
 
 
 def test_health(client):
@@ -212,7 +212,7 @@ def test_dashboard_is_served(client):
     response = client.get("/dashboard/")
     assert response.status_code == 200
     assert "JMY-RAS" in response.text
-    assert 'app.js?v=0.8.2' in response.text
+    assert 'app.js?v=0.8.3' in response.text
 
 
 def test_dashboard_script_contains_session_token_restore(client):

@@ -25,5 +25,7 @@ def test_dashboard_assets_are_served():
     assert "api/host-agent/health" in js.text
     assert "api/host-agent/host" in js.text
     assert "OWNER_TOKEN_KEY" in js.text
+    assert "updateTransportSecurityStatus" in js.text
+    assert "Dashboard/API transport is not encrypted" in js.text
     assert "/api/owner/devices" in js.text
     assert "/api/owner/audit/recent" in js.text

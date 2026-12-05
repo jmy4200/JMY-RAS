@@ -58,6 +58,19 @@ function setConnectionLabel() {
   $("connectionState").textContent = navigator.onLine ? "Network available" : "Offline";
 }
 
+function updateTransportSecurityStatus() {
+  // This reports only the browser-to-dashboard/API connection. It does not
+  // assert encryption for the separate host-agent or VPN connection.
+  const https = location.protocol === "https:";
+  $("transportSecurityTitle").textContent = https
+    ? "Dashboard/API transport encrypted (HTTPS)"
+    : "Dashboard/API transport is not encrypted";
+  $("transportSecurityDetail").textContent = https
+    ? "This browser connection uses HTTPS. Verify private-network encryption separately for host-agent traffic."
+    : "This connection uses HTTP. Do not send pairing codes, bearer tokens, passwords, or evidence over this network.";
+  $("transportSecurityIcon").textContent = https ? "✓" : "!";
+}
+
 function formatBytes(bytes) {
   if (!Number.isFinite(bytes) || bytes < 0) return "—";
   const units = ["B", "KB", "MB", "GB", "TB"];
@@ -666,6 +679,7 @@ const savedToken = sessionStorage.getItem(TOKEN_KEY);
 if (savedToken) $("token").value = savedToken;
 renderQueue();
 setConnectionLabel();
+updateTransportSecurityStatus();
 refresh();
 if (savedToken) {
   devices();
