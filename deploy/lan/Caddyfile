@@ -1,0 +1,15 @@
+# Private LAN HTTPS gateway. The Avahi hostname on the Kali host should be
+# configured as "jmy-ras", making this name resolve as jmy-ras.local.
+# Caddy's internal CA must be trusted by each phone/laptop before use.
+jmy-ras.local {
+    tls internal
+    encode zstd gzip
+
+    header {
+        X-Content-Type-Options "nosniff"
+        Referrer-Policy "no-referrer"
+        Permissions-Policy "camera=(), microphone=(), geolocation=()"
+    }
+
+    reverse_proxy 127.0.0.1:8000
+}
