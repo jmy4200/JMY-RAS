@@ -10,5 +10,4 @@ logs/*
 .DS_Store
 
 # Private forensic evidence must never be committed
- evidence_store/
 evidence_store/
