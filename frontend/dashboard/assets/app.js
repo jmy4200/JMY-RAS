@@ -338,6 +338,7 @@ function setOwnerStatus(label, state = "warning") {
 function clearOwnerSession(message = "Owner session ended. Sign in to manage devices.") {
   sessionStorage.removeItem(OWNER_TOKEN_KEY);
   $("ownerAdminControls").classList.add("hidden");
+  $("evidenceAdminControls").classList.add("hidden");
   setOwnerStatus("Not signed in");
   $("ownerMessage").textContent = message;
 }
@@ -535,6 +536,9 @@ async function refreshOwnerDashboard() {
   try {
     await ownerRequest("/api/owner/me");
     $("ownerAdminControls").classList.remove("hidden");
+  $("evidenceAdminControls").classList.remove("hidden");
+    $("evidenceAdminControls").classList.remove("hidden");
+    $("evidenceAdminControls").classList.remove("hidden");
     setOwnerStatus("Owner authenticated", "");
     await loadOwnerDevices();
     await loadOwnerAudit();
