@@ -206,3 +206,54 @@ def test_dashboard_exposes_owner_evidence_management(client):
     assert script.status_code == 200
     assert "/api/owner/evidence" in script.text
     assert "loadOwnerEvidence" in script.text
+
+
+
+def test_system_acquisition_requires_owner_authentication(client):
+    response = client.post("/api/owner/acquisition/system")
+    assert response.status_code == 401
+
+
+def test_owner_system_acquisition_creates_hash_verified_custody_item(
+    client, tmp_path, monkeypatch
+):
+    from backend.owner_auth import create_owner_session
+
+    monkeypatch.setenv("JMY_EVIDENCE_DIR", str(tmp_path / "evidence"))
+    token, _ = create_owner_session()
+    headers = {"Authorization": f"Bearer {token}"}
+
+    response = client.post("/api/owner/acquisition/system", headers=headers)
+    assert response.status_code == 200
+    result = response.json()
+    assert result["integrity_algorithm"] == "SHA-256"
+    assert result["filename"] == "system_metadata.json"
+    assert result["size_bytes"] > 0
+    assert len(result["sha256"]) == 64
+    assert result["scope"]["excluded"]
+    assert response.headers["cache-control"] == "no-store"
+
+    manifest = client.get(
+        f"/api/owner/evidence/{result['evidence_id']}", headers=headers
+    )
+    assert manifest.status_code == 200
+    assert manifest.json()["sha256"] == result["sha256"]
+
+    verified = client.post(
+        f"/api/owner/evidence/{result['evidence_id']}/verify", headers=headers
+    )
+    assert verified.status_code == 200
+    assert verified.json()["integrity_valid"] is True
+
+    custody = client.post(
+        f"/api/owner/evidence/{result['evidence_id']}/verify-custody",
+        headers=headers,
+    )
+    assert custody.status_code == 200
+    assert custody.json()["chain_valid"] is True
+
+    downloaded = client.get(
+        f"/api/owner/evidence/{result['evidence_id']}/download", headers=headers
+    )
+    assert downloaded.status_code == 200
+    assert b'"read-only-system-metadata"' in downloaded.content

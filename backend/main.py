@@ -37,7 +37,7 @@ from .owner_auth import (
     record_owner_action,
 )
 from .owner_password import verify_password
-from . import evidence
+from . import evidence, acquisition
 
 app = FastAPI(
     title="JMY Remote Access System",
@@ -531,3 +531,58 @@ def recent_audit(device=Depends(current_device)):
 
 DASHBOARD_DIR = Path(__file__).resolve().parent.parent / "frontend" / "dashboard"
 app.mount("/dashboard", StaticFiles(directory=DASHBOARD_DIR, html=True), name="dashboard")
+
+
+@app.post("/api/owner/acquisition/system", tags=["forensic acquisition"])
+def owner_acquire_system_metadata(response: Response, owner=Depends(current_owner)):
+    """Acquire a fixed, read-only system metadata allowlist as a custody-tracked item."""
+    payload = acquisition.collect_system_metadata()
+    encoded = json.dumps(
+        payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+    ).encode("utf-8")
+    evidence_id = uuid.uuid4().hex
+    directory = evidence.evidence_directory()
+    final_path = directory / f"{evidence_id}.bin"
+    descriptor = None
+    try:
+        descriptor = os.open(
+            final_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600
+        )
+        with os.fdopen(descriptor, "wb") as destination:
+            descriptor = None
+            destination.write(encoded)
+            destination.flush()
+            os.fsync(destination.fileno())
+        collected_at = payload["acquisition"]["acquired_at"]
+        sha256 = hashlib.sha256(encoded).hexdigest()
+        evidence.register_evidence(
+            evidence_id,
+            "system_metadata.json",
+            len(encoded),
+            sha256,
+            "application/json",
+            collected_at,
+            owner["id"],
+        )
+    except Exception as exc:
+        final_path.unlink(missing_ok=True)
+        raise HTTPException(
+            status_code=500, detail="System metadata acquisition could not be stored safely"
+        ) from exc
+    finally:
+        if descriptor is not None:
+            os.close(descriptor)
+
+    record_owner_action("forensic_system_metadata_acquired", owner["id"])
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Pragma"] = "no-cache"
+    return {
+        "evidence_id": evidence_id,
+        "filename": "system_metadata.json",
+        "size_bytes": len(encoded),
+        "sha256": sha256,
+        "collected_at": collected_at,
+        "integrity_algorithm": "SHA-256",
+        "scope": payload["scope"],
+        "notice": "Read-only system metadata only; no user files or credentials were collected.",
+    }
