@@ -243,14 +243,14 @@ def test_owner_system_acquisition_creates_hash_verified_custody_item(
         f"/api/owner/evidence/{result['evidence_id']}/verify", headers=headers
     )
     assert verified.status_code == 200
-    assert verified.json()["valid"] is True
+    assert verified.json()["integrity_valid"] is True
 
     custody = client.post(
         f"/api/owner/evidence/{result['evidence_id']}/verify-custody",
         headers=headers,
     )
     assert custody.status_code == 200
-    assert custody.json()["valid"] is True
+    assert custody.json()["chain_valid"] is True
 
     downloaded = client.get(
         f"/api/owner/evidence/{result['evidence_id']}/download", headers=headers
