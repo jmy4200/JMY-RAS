@@ -3,7 +3,7 @@
 Cross-platform, consent-based remote administration and digital forensics toolkit. Early development scaffold.
 
 ## Current status
-**Dashboard/backend v0.5.0 + Linux host agent v0.1.0.** The project includes an offline-first dashboard, LAN pairing, authenticated read-only Linux host monitoring, optional owner authentication, owner device administration, and audit review. Screen capture, keyboard/mouse control, terminal access, and file transfer are not implemented.
+**Dashboard/backend v0.5.0 + Linux host agent v0.1.0.** The project includes an offline-first dashboard, LAN pairing, authenticated read-only Linux host monitoring, optional owner authentication, owner device administration, audit review, and an initial owner-only forensic evidence intake API with SHA-256 verification and custody records. Screen capture, keyboard/mouse control, terminal access, and file transfer are not implemented.
 
 ## Linux host agent (v0.1.0)
 
@@ -93,6 +93,33 @@ Owner API:
 Owner login is limited to five failed attempts per source address in a 15-minute window. Owner session tokens are stored as hashes, expire after eight hours, and are returned with no-store cache headers. Successful owner logins, logouts, device inventory access, audit review, and device revocations are recorded in the system audit trail. Device tokens cannot access owner endpoints. Keep the owner password and session token private, and use HTTPS before operating over any network you do not fully trust.
 
 The dashboard includes an Owner administration panel for sign-in, device inventory, revocation, and recent audit review. The same protected endpoints are documented at `/docs`.
+
+
+## Forensic evidence collection (initial API)
+
+The initial evidence module accepts owner-authorized evidence uploads, calculates a SHA-256 digest while streaming the upload, records file size and collection time, and stores the file under a server-generated identifier. Evidence files are stored outside the web dashboard in `JMY_EVIDENCE_DIR` (default: `./evidence_store`). The directory is restricted to owner access (mode 0700) and stored files are created with mode 0600. The default evidence directory is ignored by Git.
+
+Uploads are raw request bodies, not multipart forms. The owner bearer token is required:
+
+```bash
+curl -X POST http://127.0.0.1:8000/api/owner/evidence \
+  -H "Authorization: Bearer OWNER_TOKEN" \
+  -H "X-Evidence-Filename: capture.pcap" \
+  -H "Content-Type: application/octet-stream" \
+  --data-binary @capture.pcap
+```
+
+The maximum upload size is 25 MiB. The API rejects empty files and filenames containing path components. It never uses a supplied filename as a filesystem path.
+
+Owner evidence endpoints:
+- `POST /api/owner/evidence` — upload raw evidence bytes and create the initial collection record.
+- `GET /api/owner/evidence` — list evidence metadata.
+- `GET /api/owner/evidence/{evidence_id}` — retrieve the evidence manifest metadata and custody history.
+- `POST /api/owner/evidence/{evidence_id}/verify` — recompute SHA-256 and compare the digest and size with the collection record.
+- `GET /api/owner/evidence/{evidence_id}/download` — download the original evidence; the action is added to custody history.
+- `POST /api/owner/evidence/{evidence_id}/custody-note` — append an operator custody note.
+
+Collection, verification, download, and custody-note actions are recorded in the evidence custody table and system audit log. These records are append-only through the application API, but the current SQLite deployment is not a cryptographically immutable or independently signed evidence ledger. Protect the database and evidence directory with separate backups and filesystem access controls. Use HTTPS for any upload or download over a network. This is an initial evidence intake workflow, not a substitute for validated forensic acquisition, write-blocking, or an organization's formal evidence-handling procedure.
 
 ## Roadmap
 1. Offline-first dashboard, queued notes, and authenticated synchronization
