@@ -25,16 +25,35 @@ def test_health(client):
     assert response.json()["status"] == "healthy"
 
 
-def test_system_info(client):
-    response = client.get("/api/system/info")
+def _paired_device_headers(client, device_name="inventory-test-device"):
+    code_response = client.post("/api/pairing/code")
+    assert code_response.status_code == 200
+    claim_response = client.post(
+        "/api/pairing/claim",
+        json={
+            "code": code_response.json()["pairing_code"],
+            "device_name": device_name,
+            "platform": "Linux",
+        },
+    )
+    assert claim_response.status_code == 200
+    return {"Authorization": f"Bearer {claim_response.json()['access_token']}"}
+
+
+def test_system_info_requires_paired_device(client):
+    assert client.get("/api/system/info").status_code == 401
+    headers = _paired_device_headers(client)
+    response = client.get("/api/system/info", headers=headers)
     assert response.status_code == 200
     data = response.json()
     assert "operating_system" in data
     assert "memory" in data
 
 
-def test_lan_info(client):
-    response = client.get("/api/network/lan-info")
+def test_lan_info_requires_paired_device(client):
+    assert client.get("/api/network/lan-info").status_code == 401
+    headers = _paired_device_headers(client, "lan-info-test-device")
+    response = client.get("/api/network/lan-info", headers=headers)
     assert response.status_code == 200
     data = response.json()
     assert data["api_port"] == 8000
