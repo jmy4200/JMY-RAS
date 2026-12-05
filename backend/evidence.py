@@ -26,6 +26,7 @@ def evidence_directory() -> Path:
         raise EvidenceError("Evidence storage directory is not configured")
     directory = Path(configured).expanduser()
     directory.mkdir(parents=True, exist_ok=True, mode=0o700)
+    os.chmod(directory, 0o700)
     return directory.resolve()
 
 
@@ -84,6 +85,54 @@ def record_custody(
                     sort_keys=True,
                 ),
                 timestamp,
+            ),
+        )
+
+
+def register_evidence(
+    evidence_id: str,
+    filename: str,
+    size_bytes: int,
+    sha256: str,
+    media_type: str,
+    collected_at: str,
+    collected_by: str,
+) -> None:
+    """Atomically register the evidence item and its first custody/audit event."""
+    details = {
+        "filename": filename,
+        "size_bytes": size_bytes,
+        "sha256": sha256,
+    }
+    encoded = json.dumps(details, sort_keys=True)
+    with connect() as conn:
+        conn.execute(
+            """INSERT INTO evidence_items
+               (id,original_filename,storage_name,size_bytes,sha256,media_type,
+                collected_at,collected_by)
+               VALUES(?,?,?,?,?,?,?,?)""",
+            (
+                evidence_id, filename, f"{evidence_id}.bin", size_bytes, sha256,
+                media_type, collected_at, collected_by,
+            ),
+        )
+        conn.execute(
+            """INSERT INTO evidence_custody
+               (evidence_id,action,actor_session_id,details,timestamp)
+               VALUES(?,?,?,?,?)""",
+            (evidence_id, "collected", collected_by, encoded, collected_at),
+        )
+        conn.execute(
+            """INSERT INTO audit_events(event,device_id,details,timestamp)
+               VALUES(?,NULL,?,?)""",
+            (
+                "evidence_collected",
+                json.dumps(
+                    {"evidence_id": evidence_id, "owner_session_id": collected_by,
+                     "details": details},
+                    sort_keys=True,
+                ),
+                collected_at,
             ),
         )
 
