@@ -12,6 +12,8 @@ def test_dashboard_page_serves_html():
     assert 'data-page="overview"' in response.text
     assert 'data-page="host-agent"' in response.text
     assert 'data-page="owner"' in response.text
+    assert 'data-page="evidence"' in response.text
+    assert 'id="evidenceAdminControls"' in response.text
     assert 'data-nav="devices"' in response.text
     assert 'id="installAppButton"' in response.text
     assert "Linux Host Agent" in response.text
