@@ -80,6 +80,8 @@ def init_db():
             actor_session_id TEXT NOT NULL,
             details TEXT NOT NULL DEFAULT '{}',
             timestamp TEXT NOT NULL,
+            previous_hash TEXT NOT NULL DEFAULT '',
+            event_hash TEXT NOT NULL DEFAULT '',
             FOREIGN KEY(evidence_id) REFERENCES evidence_items(id)
         );
         CREATE INDEX IF NOT EXISTS idx_sync_events_received
