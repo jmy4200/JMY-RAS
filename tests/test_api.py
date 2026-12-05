@@ -83,9 +83,9 @@ def test_owner_pairing_code_requires_owner_authentication():
 def test_owner_can_generate_pairing_code_for_remote_device():
     from backend.owner_auth import create_owner_session
 
-    token, _ = create_owner_session()
-    headers = {"Authorization": f"Bearer {token}"}
     with TestClient(app, client=("192.0.2.22", 50000)) as remote_client:
+        token, _ = create_owner_session()
+        headers = {"Authorization": f"Bearer {token}"}
         response = remote_client.post("/api/owner/pairing/code", headers=headers)
         assert response.status_code == 200
         assert response.headers["cache-control"] == "no-store"
