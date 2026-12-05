@@ -80,7 +80,7 @@ def test_evidence_upload_hash_verify_download_and_custody(tmp_path, monkeypatch)
         client.__exit__(None, None, None)
 
 
-def test_evidence_endpoints_require_owner_authentication(client=None):
+def test_evidence_endpoints_require_owner_authentication():
     with TestClient(app) as unauthenticated:
         assert unauthenticated.get("/api/owner/evidence").status_code == 401
         assert unauthenticated.post(
@@ -129,5 +129,21 @@ def test_evidence_upload_rejects_path_traversal_and_empty_files(tmp_path, monkey
             headers={**headers, "X-Evidence-Filename": "empty.bin"},
         )
         assert empty.status_code == 400
+    finally:
+        client.__exit__(None, None, None)
+
+def test_evidence_upload_rejects_declared_oversized_body(tmp_path, monkeypatch):
+    client, headers = owner_client(tmp_path, monkeypatch)
+    try:
+        response = client.post(
+            "/api/owner/evidence",
+            content=b"small body",
+            headers={
+                **headers,
+                "X-Evidence-Filename": "oversized.bin",
+                "Content-Length": str(25 * 1024 * 1024 + 1),
+            },
+        )
+        assert response.status_code == 413
     finally:
         client.__exit__(None, None, None)
