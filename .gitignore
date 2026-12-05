@@ -8,3 +8,6 @@ venv/
 logs/*
 !logs/.gitkeep
 .DS_Store
+
+# Private forensic evidence must never be committed
+evidence_store/

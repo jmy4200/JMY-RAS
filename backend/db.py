@@ -63,8 +63,31 @@ def init_db():
             received_at TEXT NOT NULL,
             FOREIGN KEY(device_id) REFERENCES devices(id)
         );
+        CREATE TABLE IF NOT EXISTS evidence_items (
+            id TEXT PRIMARY KEY,
+            original_filename TEXT NOT NULL,
+            storage_name TEXT NOT NULL UNIQUE,
+            size_bytes INTEGER NOT NULL CHECK (size_bytes > 0),
+            sha256 TEXT NOT NULL,
+            media_type TEXT NOT NULL,
+            collected_at TEXT NOT NULL,
+            collected_by TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS evidence_custody (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            evidence_id TEXT NOT NULL,
+            action TEXT NOT NULL,
+            actor_session_id TEXT NOT NULL,
+            details TEXT NOT NULL DEFAULT '{}',
+            timestamp TEXT NOT NULL,
+            FOREIGN KEY(evidence_id) REFERENCES evidence_items(id)
+        );
         CREATE INDEX IF NOT EXISTS idx_sync_events_received
             ON sync_events(received_at);
+        CREATE INDEX IF NOT EXISTS idx_evidence_collected
+            ON evidence_items(collected_at);
+        CREATE INDEX IF NOT EXISTS idx_evidence_custody_item
+            ON evidence_custody(evidence_id, id);
         CREATE INDEX IF NOT EXISTS idx_audit_events_device_id
             ON audit_events(device_id, id);
         """)

@@ -1,4 +1,6 @@
 from datetime import datetime, timezone
+import hashlib
+import uuid
 import os
 import json
 import platform
@@ -10,6 +12,7 @@ import psutil
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
 from fastapi.staticfiles import StaticFiles
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 load_dotenv()
@@ -33,6 +36,7 @@ from .owner_auth import (
     record_owner_action,
 )
 from .owner_password import verify_password
+from . import evidence
 
 app = FastAPI(
     title="JMY Remote Access System",
@@ -65,6 +69,10 @@ class OfflineEvent(BaseModel):
 
 class OfflineSyncBatch(BaseModel):
     events: list[OfflineEvent] = Field(min_length=1, max_length=50)
+
+
+class EvidenceCustodyNote(BaseModel):
+    note: str = Field(min_length=1, max_length=500)
 
 
 def current_device(authorization: str | None = Header(default=None)):
@@ -256,6 +264,177 @@ def owner_recent_audit(limit: int = 100, owner=Depends(current_owner)):
             (limit,),
         ).fetchall()
     return {"events": [dict(row) for row in rows]}
+
+
+@app.post("/api/owner/evidence", tags=["forensic evidence"])
+async def upload_evidence(
+    request: Request,
+    response: Response,
+    owner=Depends(current_owner),
+):
+    """Stream a bounded evidence upload into private, owner-controlled storage."""
+    try:
+        filename = evidence.validate_filename(request.headers.get("x-evidence-filename", ""))
+        directory = evidence.evidence_directory()
+    except evidence.EvidenceError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    content_length = request.headers.get("content-length")
+    if content_length:
+        try:
+            if int(content_length) > evidence.MAX_EVIDENCE_BYTES:
+                raise HTTPException(status_code=413, detail="Evidence upload exceeds the 25 MiB limit")
+        except ValueError:
+            raise HTTPException(status_code=400, detail="Invalid Content-Length header")
+
+    evidence_id = uuid.uuid4().hex
+    temporary_path = directory / f".{evidence_id}.part"
+    final_path = directory / f"{evidence_id}.bin"
+    digest = hashlib.sha256()
+    total_size = 0
+    descriptor = None
+    try:
+        descriptor = os.open(
+            temporary_path,
+            os.O_WRONLY | os.O_CREAT | os.O_EXCL,
+            0o600,
+        )
+        with os.fdopen(descriptor, "wb") as destination:
+            descriptor = None
+            async for chunk in request.stream():
+                if not chunk:
+                    continue
+                total_size += len(chunk)
+                if total_size > evidence.MAX_EVIDENCE_BYTES:
+                    raise HTTPException(
+                        status_code=413,
+                        detail="Evidence upload exceeds the 25 MiB limit",
+                    )
+                digest.update(chunk)
+                destination.write(chunk)
+            destination.flush()
+            os.fsync(destination.fileno())
+
+        if total_size == 0:
+            raise HTTPException(status_code=400, detail="Evidence file must not be empty")
+
+        os.replace(temporary_path, final_path)
+        collected_at = evidence.utc_now()
+        media_type = request.headers.get("content-type", "application/octet-stream")
+        media_type = media_type.split(";", 1)[0][:120] or "application/octet-stream"
+        sha256 = digest.hexdigest()
+        try:
+            evidence.register_evidence(
+                evidence_id,
+                filename,
+                total_size,
+                sha256,
+                media_type,
+                collected_at,
+                owner["id"],
+            )
+        except Exception:
+            final_path.unlink(missing_ok=True)
+            raise
+    except HTTPException:
+        temporary_path.unlink(missing_ok=True)
+        final_path.unlink(missing_ok=True)
+        raise
+    except OSError as exc:
+        temporary_path.unlink(missing_ok=True)
+        final_path.unlink(missing_ok=True)
+        raise HTTPException(status_code=500, detail="Evidence could not be stored safely") from exc
+    except Exception as exc:
+        temporary_path.unlink(missing_ok=True)
+        final_path.unlink(missing_ok=True)
+        raise HTTPException(status_code=500, detail="Evidence could not be registered safely") from exc
+    finally:
+        if descriptor is not None:
+            os.close(descriptor)
+
+    response.headers["Cache-Control"] = "no-store"
+    return {
+        "evidence_id": evidence_id,
+        "original_filename": filename,
+        "size_bytes": total_size,
+        "sha256": sha256,
+        "collected_at": collected_at,
+        "integrity_algorithm": "SHA-256",
+    }
+
+
+@app.get("/api/owner/evidence", tags=["forensic evidence"])
+def owner_list_evidence(limit: int = 100, owner=Depends(current_owner)):
+    return {"evidence": evidence.list_evidence(limit)}
+
+
+@app.get("/api/owner/evidence/{evidence_id}", tags=["forensic evidence"])
+def owner_get_evidence(evidence_id: str, owner=Depends(current_owner)):
+    item = evidence.get_evidence(evidence_id)
+    if item is None:
+        raise HTTPException(status_code=404, detail="Evidence item not found")
+    return item
+
+
+@app.post("/api/owner/evidence/{evidence_id}/verify", tags=["forensic evidence"])
+def owner_verify_evidence(evidence_id: str, owner=Depends(current_owner)):
+    try:
+        result, valid = evidence.verify_evidence(evidence_id)
+        evidence.record_custody(
+            evidence_id,
+            "integrity_verified",
+            owner["id"],
+            {"integrity_valid": valid, "actual_sha256": result["actual_sha256"]},
+        )
+    except evidence.EvidenceError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return result
+
+
+@app.get("/api/owner/evidence/{evidence_id}/download", tags=["forensic evidence"])
+def owner_download_evidence(evidence_id: str, owner=Depends(current_owner)):
+    item = evidence.get_evidence(evidence_id)
+    if item is None:
+        raise HTTPException(status_code=404, detail="Evidence item not found")
+    try:
+        path = evidence.evidence_path(evidence_id)
+        if not path.is_file():
+            raise HTTPException(status_code=404, detail="Evidence file is missing")
+        evidence.record_custody(
+            evidence_id,
+            "downloaded",
+            owner["id"],
+            {"filename": item["original_filename"], "sha256": item["sha256"]},
+        )
+    except evidence.EvidenceError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return FileResponse(
+        path,
+        filename=item["original_filename"],
+        media_type="application/octet-stream",
+        headers={
+            "Cache-Control": "no-store",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
+
+
+@app.post("/api/owner/evidence/{evidence_id}/custody-note", tags=["forensic evidence"])
+def owner_add_custody_note(
+    evidence_id: str,
+    payload: EvidenceCustodyNote,
+    owner=Depends(current_owner),
+):
+    try:
+        evidence.record_custody(
+            evidence_id,
+            "custody_note",
+            owner["id"],
+            {"note": payload.note},
+        )
+    except evidence.EvidenceError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return {"evidence_id": evidence_id, "recorded": True}
 
 
 @app.get("/api/devices/me", tags=["devices"])
