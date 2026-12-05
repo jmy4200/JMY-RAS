@@ -49,6 +49,7 @@ app = FastAPI(
 @app.on_event("startup")
 def startup():
     init_db()
+    evidence.migrate_custody_chain()
 
 
 class PairRequest(BaseModel):
@@ -389,6 +390,16 @@ def owner_verify_evidence(evidence_id: str, owner=Depends(current_owner)):
             owner["id"],
             {"integrity_valid": valid, "actual_sha256": result["actual_sha256"]},
         )
+    except evidence.EvidenceError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return result
+
+
+@app.post("/api/owner/evidence/{evidence_id}/verify-custody", tags=["forensic evidence"])
+def owner_verify_evidence_custody(evidence_id: str, owner=Depends(current_owner)):
+    try:
+        result = evidence.verify_custody_chain(evidence_id)
+        evidence.record_chain_verification(evidence_id, owner["id"], result)
     except evidence.EvidenceError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     return result

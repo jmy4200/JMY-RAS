@@ -63,6 +63,10 @@ def init_db():
             received_at TEXT NOT NULL,
             FOREIGN KEY(device_id) REFERENCES devices(id)
         );
+        CREATE TABLE IF NOT EXISTS schema_migrations (
+            version TEXT PRIMARY KEY,
+            applied_at TEXT NOT NULL
+        );
         CREATE TABLE IF NOT EXISTS evidence_items (
             id TEXT PRIMARY KEY,
             original_filename TEXT NOT NULL,
@@ -80,6 +84,8 @@ def init_db():
             actor_session_id TEXT NOT NULL,
             details TEXT NOT NULL DEFAULT '{}',
             timestamp TEXT NOT NULL,
+            previous_hash TEXT NOT NULL DEFAULT '',
+            event_hash TEXT NOT NULL DEFAULT '',
             FOREIGN KEY(evidence_id) REFERENCES evidence_items(id)
         );
         CREATE INDEX IF NOT EXISTS idx_sync_events_received
@@ -91,6 +97,18 @@ def init_db():
         CREATE INDEX IF NOT EXISTS idx_audit_events_device_id
             ON audit_events(device_id, id);
         """)
+
+        custody_columns = {
+            row["name"] for row in conn.execute("PRAGMA table_info(evidence_custody)")
+        }
+        if "previous_hash" not in custody_columns:
+            conn.execute(
+                "ALTER TABLE evidence_custody ADD COLUMN previous_hash TEXT NOT NULL DEFAULT ''"
+            )
+        if "event_hash" not in custody_columns:
+            conn.execute(
+                "ALTER TABLE evidence_custody ADD COLUMN event_hash TEXT NOT NULL DEFAULT ''"
+            )
 
         # Migrate databases created before device revocation was introduced.
         device_columns = {

@@ -3,7 +3,7 @@ import json
 
 from fastapi.testclient import TestClient
 
-from backend import db
+from backend import db, evidence
 from backend.main import app
 from backend.owner_password import hash_password
 
@@ -76,6 +76,16 @@ def test_evidence_upload_hash_verify_download_and_custody(tmp_path, monkeypatch)
         actions = [event["action"] for event in detail.json()["custody"]]
         assert actions == ["collected", "integrity_verified", "custody_note", "downloaded"]
         assert json.loads(detail.json()["custody"][0]["details"])["sha256"] == item["sha256"]
+
+        chain = client.post(
+            f"/api/owner/evidence/{evidence_id}/verify-custody", headers=headers
+        )
+        assert chain.status_code == 200
+        assert chain.json()["chain_valid"] is True
+        assert chain.json()["event_count"] == 4
+        custody_events = detail.json()["custody"]
+        assert custody_events[0]["previous_hash"] == evidence.ZERO_HASH
+        assert all(len(event["event_hash"]) == 64 for event in custody_events)
     finally:
         client.__exit__(None, None, None)
 
@@ -145,5 +155,69 @@ def test_evidence_upload_rejects_declared_oversized_body(tmp_path, monkeypatch):
             },
         )
         assert response.status_code == 413
+    finally:
+        client.__exit__(None, None, None)
+
+
+def test_custody_hash_chain_detects_database_tampering(tmp_path, monkeypatch):
+    client, headers = owner_client(tmp_path, monkeypatch)
+    try:
+        uploaded = client.post(
+            "/api/owner/evidence",
+            content=b"chain integrity sample",
+            headers={**headers, "X-Evidence-Filename": "chain.bin"},
+        )
+        assert uploaded.status_code == 200
+        evidence_id = uploaded.json()["evidence_id"]
+
+        valid = client.post(
+            f"/api/owner/evidence/{evidence_id}/verify-custody", headers=headers
+        )
+        assert valid.status_code == 200
+        assert valid.json()["chain_valid"] is True
+
+        with db.connect() as conn:
+            conn.execute(
+                """UPDATE evidence_custody SET details=?
+                   WHERE evidence_id=? AND action='collected'""",
+                ('{"filename":"tampered.bin"}', evidence_id),
+            )
+
+        tampered = client.post(
+            f"/api/owner/evidence/{evidence_id}/verify-custody", headers=headers
+        )
+        assert tampered.status_code == 200
+        assert tampered.json()["chain_valid"] is False
+        assert tampered.json()["first_invalid_event_id"] is not None
+    finally:
+        client.__exit__(None, None, None)
+
+
+def test_custody_chain_migration_marker_prevents_silent_reinitialization(tmp_path, monkeypatch):
+    client, headers = owner_client(tmp_path, monkeypatch)
+    try:
+        uploaded = client.post(
+            "/api/owner/evidence",
+            content=b"chain migration marker sample",
+            headers={**headers, "X-Evidence-Filename": "marker.bin"},
+        )
+        evidence_id = uploaded.json()["evidence_id"]
+        with db.connect() as conn:
+            marker = conn.execute(
+                "SELECT 1 FROM schema_migrations WHERE version=?",
+                ("evidence_custody_hash_chain_v1",),
+            ).fetchone()
+            assert marker is not None
+            conn.execute(
+                """UPDATE evidence_custody SET previous_hash='',event_hash=''
+                   WHERE evidence_id=?""",
+                (evidence_id,),
+            )
+
+        # Startup migration must not silently rebuild a chain after it was
+        # initialized once; that would hide tampering with its stored hashes.
+        evidence.migrate_custody_chain()
+        result = evidence.verify_custody_chain(evidence_id)
+        assert result["chain_valid"] is False
     finally:
         client.__exit__(None, None, None)

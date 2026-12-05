@@ -391,6 +391,26 @@ async function loadOwnerEvidence() {
       }
     });
 
+    const verifyChain = document.createElement("button");
+    verifyChain.type = "button";
+    verifyChain.className = "secondary";
+    verifyChain.textContent = "Verify custody";
+    verifyChain.addEventListener("click", async () => {
+      verifyChain.disabled = true;
+      try {
+        const result = await ownerRequest("/api/owner/evidence/" +
+          encodeURIComponent(item.id) + "/verify-custody", { method: "POST" });
+        $("evidenceMessage").textContent = result.chain_valid
+          ? "Custody chain verified: " + result.event_count + " event(s) are linked and valid."
+          : "CUSTODY WARNING: hash-chain validation failed at event " + result.first_invalid_event_id + ".";
+        await loadOwnerAudit();
+      } catch (error) {
+        $("evidenceMessage").textContent = "Custody verification failed: " + error.message;
+      } finally {
+        verifyChain.disabled = false;
+      }
+    });
+
     const download = document.createElement("button");
     download.type = "button";
     download.className = "secondary";
@@ -444,7 +464,7 @@ async function loadOwnerEvidence() {
       }
     });
 
-    row.append(verify, download, note);
+    row.append(verify, verifyChain, download, note);
     list.append(row);
   });
 }
