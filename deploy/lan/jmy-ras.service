@@ -1,0 +1,26 @@
+[Unit]
+Description=JMY-RAS local LAN API
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/JMY-RAS
+Environment=JMY_DATABASE_PATH=%h/.local/share/jmy-ras/jmy_ras.db
+Environment=JMY_EVIDENCE_DIR=%h/.local/share/jmy-ras/evidence
+EnvironmentFile=-%h/.config/jmy-ras/lan.env
+ExecStartPre=/usr/bin/mkdir -p %h/.local/share/jmy-ras/evidence %h/.config/jmy-ras
+ExecStart=%h/JMY-RAS/.venv/bin/uvicorn backend.main:app --host 127.0.0.1 --port 8000 --proxy-headers --forwarded-allow-ips=127.0.0.1
+Restart=on-failure
+RestartSec=5
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+
+[Install]
+WantedBy=default.target
