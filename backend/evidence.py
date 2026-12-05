@@ -5,7 +5,6 @@ import hashlib
 import json
 import os
 import re
-import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -13,6 +12,7 @@ from .db import connect
 
 MAX_EVIDENCE_BYTES = 25 * 1024 * 1024
 CHUNK_SIZE = 64 * 1024
+ZERO_HASH = "0" * 64
 SAFE_EVIDENCE_ID = re.compile(r"^[0-9a-f]{32}$")
 
 
@@ -54,6 +54,100 @@ def utc_now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+def _custody_event_hash(
+    row_id: int,
+    evidence_id: str,
+    action: str,
+    actor_session_id: str,
+    details: str,
+    timestamp: str,
+    previous_hash: str,
+) -> str:
+    payload = {
+        "id": row_id,
+        "evidence_id": evidence_id,
+        "action": action,
+        "actor_session_id": actor_session_id,
+        "details": details,
+        "timestamp": timestamp,
+        "previous_hash": previous_hash,
+    }
+    canonical = json.dumps(
+        payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+    )
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def _append_custody(
+    conn,
+    evidence_id: str,
+    action: str,
+    actor_session_id: str,
+    encoded_details: str,
+    timestamp: str,
+) -> int:
+    previous = conn.execute(
+        """SELECT event_hash FROM evidence_custody
+           WHERE evidence_id=? ORDER BY id DESC LIMIT 1""",
+        (evidence_id,),
+    ).fetchone()
+    previous_hash = previous["event_hash"] if previous and previous["event_hash"] else ZERO_HASH
+    cursor = conn.execute(
+        """INSERT INTO evidence_custody
+           (evidence_id,action,actor_session_id,details,timestamp,previous_hash,event_hash)
+           VALUES(?,?,?,?,?,?,?)""",
+        (
+            evidence_id, action, actor_session_id, encoded_details,
+            timestamp, previous_hash, "",
+        ),
+    )
+    row_id = cursor.lastrowid
+    event_hash = _custody_event_hash(
+        row_id, evidence_id, action, actor_session_id,
+        encoded_details, timestamp, previous_hash,
+    )
+    conn.execute(
+        "UPDATE evidence_custody SET event_hash=? WHERE id=?",
+        (event_hash, row_id),
+    )
+    return row_id
+
+
+def migrate_custody_chain() -> None:
+    """Backfill hash chains once for custody rows created before hash chaining existed."""
+    with connect() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        evidence_ids = conn.execute(
+            "SELECT DISTINCT evidence_id FROM evidence_custody"
+        ).fetchall()
+        for item in evidence_ids:
+            rows = conn.execute(
+                """SELECT id,evidence_id,action,actor_session_id,details,timestamp,
+                          previous_hash,event_hash
+                   FROM evidence_custody WHERE evidence_id=? ORDER BY id ASC""",
+                (item["evidence_id"],),
+            ).fetchall()
+            # Only fully uninitialized legacy chains are migrated. A partially
+            # populated or modified chain is left untouched for verification to flag.
+            if not rows or not all(
+                not row["previous_hash"] and not row["event_hash"] for row in rows
+            ):
+                continue
+            previous_hash = ZERO_HASH
+            for row in rows:
+                event_hash = _custody_event_hash(
+                    row["id"], row["evidence_id"], row["action"],
+                    row["actor_session_id"], row["details"], row["timestamp"],
+                    previous_hash,
+                )
+                conn.execute(
+                    """UPDATE evidence_custody SET previous_hash=?,event_hash=?
+                       WHERE id=?""",
+                    (previous_hash, event_hash, row["id"]),
+                )
+                previous_hash = event_hash
+
+
 def record_custody(
     evidence_id: str,
     action: str,
@@ -61,18 +155,16 @@ def record_custody(
     details: dict | None = None,
 ) -> None:
     timestamp = utc_now()
-    encoded = json.dumps(details or {}, sort_keys=True)
+    encoded = json.dumps(details or {}, sort_keys=True, ensure_ascii=False)
     with connect() as conn:
+        conn.execute("BEGIN IMMEDIATE")
         exists = conn.execute(
             "SELECT 1 FROM evidence_items WHERE id=?", (evidence_id,)
         ).fetchone()
         if not exists:
             raise EvidenceError("Evidence item not found")
-        conn.execute(
-            """INSERT INTO evidence_custody
-               (evidence_id,action,actor_session_id,details,timestamp)
-               VALUES(?,?,?,?,?)""",
-            (evidence_id, action, actor_session_id, encoded, timestamp),
+        _append_custody(
+            conn, evidence_id, action, actor_session_id, encoded, timestamp
         )
         conn.execute(
             """INSERT INTO audit_events(event,device_id,details,timestamp)
@@ -83,6 +175,7 @@ def record_custody(
                     {"evidence_id": evidence_id, "owner_session_id": actor_session_id,
                      "details": details or {}},
                     sort_keys=True,
+                    ensure_ascii=False,
                 ),
                 timestamp,
             ),
@@ -98,13 +191,13 @@ def register_evidence(
     collected_at: str,
     collected_by: str,
 ) -> None:
-    """Atomically register the evidence item and its first custody/audit event."""
+    """Atomically register the evidence item and its first hash-chained custody event."""
     details = {
         "filename": filename,
         "size_bytes": size_bytes,
         "sha256": sha256,
     }
-    encoded = json.dumps(details, sort_keys=True)
+    encoded = json.dumps(details, sort_keys=True, ensure_ascii=False)
     with connect() as conn:
         conn.execute(
             """INSERT INTO evidence_items
@@ -116,11 +209,8 @@ def register_evidence(
                 media_type, collected_at, collected_by,
             ),
         )
-        conn.execute(
-            """INSERT INTO evidence_custody
-               (evidence_id,action,actor_session_id,details,timestamp)
-               VALUES(?,?,?,?,?)""",
-            (evidence_id, "collected", collected_by, encoded, collected_at),
+        _append_custody(
+            conn, evidence_id, "collected", collected_by, encoded, collected_at
         )
         conn.execute(
             """INSERT INTO audit_events(event,device_id,details,timestamp)
@@ -131,6 +221,7 @@ def register_evidence(
                     {"evidence_id": evidence_id, "owner_session_id": collected_by,
                      "details": details},
                     sort_keys=True,
+                    ensure_ascii=False,
                 ),
                 collected_at,
             ),
@@ -163,7 +254,8 @@ def get_evidence(evidence_id: str) -> dict | None:
             return None
         item = dict(row)
         custody = conn.execute(
-            """SELECT action,actor_session_id,details,timestamp
+            """SELECT id,action,actor_session_id,details,timestamp,
+                      previous_hash,event_hash
                FROM evidence_custody WHERE evidence_id=? ORDER BY id ASC""",
             (evidence_id,),
         ).fetchall()
@@ -199,3 +291,64 @@ def verify_evidence(evidence_id: str) -> tuple[dict, bool]:
         "integrity_valid": valid,
         "verified_at": utc_now(),
     }, valid
+
+
+def verify_custody_chain(evidence_id: str) -> dict:
+    if get_evidence(evidence_id) is None:
+        raise EvidenceError("Evidence item not found")
+    with connect() as conn:
+        rows = conn.execute(
+            """SELECT id,evidence_id,action,actor_session_id,details,timestamp,
+                      previous_hash,event_hash
+               FROM evidence_custody WHERE evidence_id=? ORDER BY id ASC""",
+            (evidence_id,),
+        ).fetchall()
+
+    previous_hash = ZERO_HASH
+    first_invalid_event_id = None
+    for row in rows:
+        expected_hash = _custody_event_hash(
+            row["id"], row["evidence_id"], row["action"],
+            row["actor_session_id"], row["details"], row["timestamp"],
+            previous_hash,
+        )
+        if (
+            row["previous_hash"] != previous_hash
+            or row["event_hash"] != expected_hash
+        ):
+            first_invalid_event_id = row["id"]
+            break
+        previous_hash = row["event_hash"]
+
+    return {
+        "evidence_id": evidence_id,
+        "event_count": len(rows),
+        "chain_valid": bool(rows) and first_invalid_event_id is None,
+        "first_invalid_event_id": first_invalid_event_id,
+        "verified_at": utc_now(),
+    }
+
+
+def record_chain_verification(
+    evidence_id: str, actor_session_id: str, result: dict
+) -> None:
+    """Audit chain checks separately so verification does not mutate the chain checked."""
+    with connect() as conn:
+        conn.execute(
+            """INSERT INTO audit_events(event,device_id,details,timestamp)
+               VALUES(?,NULL,?,?)""",
+            (
+                "evidence_custody_chain_verified",
+                json.dumps(
+                    {
+                        "evidence_id": evidence_id,
+                        "owner_session_id": actor_session_id,
+                        "chain_valid": result["chain_valid"],
+                        "event_count": result["event_count"],
+                        "first_invalid_event_id": result["first_invalid_event_id"],
+                    },
+                    sort_keys=True,
+                ),
+                result["verified_at"],
+            ),
+        )
