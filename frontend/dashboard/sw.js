@@ -1,9 +1,9 @@
-const CACHE_NAME = "jmy-ras-dashboard-v3";
+const CACHE_NAME = "jmy-ras-dashboard-v4";
 const APP_SHELL = [
   "/dashboard/",
   "/dashboard/index.html",
-  "/dashboard/assets/style.css?v=0.7.0",
-  "/dashboard/assets/app.js?v=0.7.0",
+  "/dashboard/assets/style.css?v=0.8.1",
+  "/dashboard/assets/app.js?v=0.8.1",
   "/dashboard/manifest.webmanifest",
   "/dashboard/assets/icon.svg"
 ];
