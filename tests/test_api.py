@@ -187,7 +187,7 @@ def test_dashboard_is_served(client):
     response = client.get("/dashboard/")
     assert response.status_code == 200
     assert "JMY-RAS" in response.text
-    assert 'app.js?v=0.6.0' in response.text
+    assert 'app.js?v=0.7.0' in response.text
 
 
 def test_dashboard_script_contains_session_token_restore(client):
@@ -195,3 +195,14 @@ def test_dashboard_script_contains_session_token_restore(client):
     assert response.status_code == 200
     assert "sessionStorage.getItem(TOKEN_KEY)" in response.text
     assert 'Authorization: "Bearer " + token' in response.text
+
+
+def test_dashboard_exposes_owner_evidence_management(client):
+    page = client.get("/dashboard/")
+    script = client.get("/dashboard/assets/app.js")
+    assert page.status_code == 200
+    assert 'id="evidenceUploadForm"' in page.text
+    assert "Forensic evidence collection" in page.text
+    assert script.status_code == 200
+    assert "/api/owner/evidence" in script.text
+    assert "loadOwnerEvidence" in script.text

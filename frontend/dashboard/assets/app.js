@@ -351,6 +351,104 @@ async function loadOwnerAudit() {
   });
 }
 
+async function loadOwnerEvidence() {
+  const result = await ownerRequest("/api/owner/evidence?limit=100");
+  const list = $("evidenceList");
+  list.textContent = "";
+  if (!result.evidence.length) {
+    list.textContent = "No evidence has been collected yet.";
+    return;
+  }
+
+  result.evidence.forEach(item => {
+    const row = document.createElement("div");
+    row.className = "device evidence-row";
+    const detail = document.createElement("div");
+    const name = document.createElement("strong");
+    const meta = document.createElement("small");
+    name.textContent = item.original_filename;
+    meta.textContent = formatBytes(item.size_bytes) + " · SHA-256 " + item.sha256 +
+      " · Collected " + new Date(item.collected_at).toLocaleString();
+    detail.append(name, meta);
+    row.append(detail);
+
+    const verify = document.createElement("button");
+    verify.type = "button";
+    verify.className = "secondary";
+    verify.textContent = "Verify";
+    verify.addEventListener("click", async () => {
+      verify.disabled = true;
+      try {
+        const result = await ownerRequest("/api/owner/evidence/" +
+          encodeURIComponent(item.id) + "/verify", { method: "POST" });
+        $("evidenceMessage").textContent = result.integrity_valid
+          ? "Integrity verified: SHA-256 and file size match the collection record."
+          : "INTEGRITY WARNING: the stored file does not match its original SHA-256 or size.";
+      } catch (error) {
+        $("evidenceMessage").textContent = "Verification failed: " + error.message;
+      } finally {
+        verify.disabled = false;
+      }
+    });
+
+    const download = document.createElement("button");
+    download.type = "button";
+    download.className = "secondary";
+    download.textContent = "Download";
+    download.addEventListener("click", async () => {
+      download.disabled = true;
+      try {
+        const token = sessionStorage.getItem(OWNER_TOKEN_KEY);
+        const response = await fetch("/api/owner/evidence/" +
+          encodeURIComponent(item.id) + "/download", {
+            headers: { Authorization: "Bearer " + token }
+          });
+        if (!response.ok) {
+          let message = "HTTP " + response.status;
+          try { message = (await response.json()).detail || message; } catch {}
+          throw new Error(message);
+        }
+        const objectUrl = URL.createObjectURL(await response.blob());
+        const link = document.createElement("a");
+        link.href = objectUrl;
+        link.download = item.original_filename;
+        document.body.append(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+        $("evidenceMessage").textContent = "Evidence download started. The download action was recorded in custody history.";
+      } catch (error) {
+        $("evidenceMessage").textContent = "Download failed: " + error.message;
+      } finally {
+        download.disabled = false;
+      }
+    });
+
+    const note = document.createElement("button");
+    note.type = "button";
+    note.className = "secondary";
+    note.textContent = "Custody note";
+    note.addEventListener("click", async () => {
+      const value = window.prompt("Enter a custody note (maximum 500 characters):");
+      if (!value || !value.trim()) return;
+      try {
+        await ownerRequest("/api/owner/evidence/" +
+          encodeURIComponent(item.id) + "/custody-note", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ note: value.trim().slice(0, 500) })
+          });
+        $("evidenceMessage").textContent = "Custody note recorded.";
+      } catch (error) {
+        $("evidenceMessage").textContent = "Could not record custody note: " + error.message;
+      }
+    });
+
+    row.append(verify, download, note);
+    list.append(row);
+  });
+}
+
 async function refreshOwnerDashboard() {
   try {
     await ownerRequest("/api/owner/me");
@@ -358,7 +456,8 @@ async function refreshOwnerDashboard() {
     setOwnerStatus("Owner authenticated", "");
     await loadOwnerDevices();
     await loadOwnerAudit();
-    $("ownerMessage").textContent = "Owner session active. Device administration is enabled.";
+    await loadOwnerEvidence();
+    $("ownerMessage").textContent = "Owner session active. Device administration and forensic evidence management are enabled.";
   } catch (error) {
     $("ownerMessage").textContent = "Owner session unavailable: " + error.message;
   }
@@ -398,6 +497,52 @@ $("ownerLogout").onclick = async () => {
   }
 };
 $("ownerRefresh").onclick = refreshOwnerDashboard;
+
+$("evidenceUploadForm").addEventListener("submit", async event => {
+  event.preventDefault();
+  const file = $("evidenceFile").files[0];
+  if (!file) return;
+  const button = $("evidenceUploadButton");
+  if (file.size === 0) {
+    $("evidenceMessage").textContent = "Empty evidence files are not accepted.";
+    return;
+  }
+  if (file.size > 25 * 1024 * 1024) {
+    $("evidenceMessage").textContent = "The selected file exceeds the 25 MiB upload limit.";
+    return;
+  }
+  button.disabled = true;
+  button.textContent = "Uploading and hashing…";
+  $("evidenceMessage").textContent = "Uploading evidence. Keep this page open until the upload finishes.";
+  try {
+    const token = sessionStorage.getItem(OWNER_TOKEN_KEY);
+    const response = await fetch("/api/owner/evidence", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer " + token,
+        "X-Evidence-Filename": encodeURIComponent(file.name),
+        "Content-Type": file.type || "application/octet-stream"
+      },
+      body: file
+    });
+    if (!response.ok) {
+      let message = "HTTP " + response.status;
+      try { message = (await response.json()).detail || message; } catch {}
+      if (response.status === 401) clearOwnerSession();
+      throw new Error(message);
+    }
+    const result = await response.json();
+    $("evidenceFile").value = "";
+    $("evidenceMessage").textContent = "Evidence stored. SHA-256: " + result.sha256;
+    await loadOwnerEvidence();
+    await loadOwnerAudit();
+  } catch (error) {
+    $("evidenceMessage").textContent = "Evidence upload failed: " + error.message;
+  } finally {
+    button.disabled = false;
+    button.textContent = "Upload and calculate SHA-256";
+  }
+});
 
 async function syncQueue() {
   const queue = getQueue();

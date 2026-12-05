@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#0b1220"><meta name="description" content="JMY-RAS consent-based remote access dashboard"><link rel="manifest" href="/dashboard/manifest.webmanifest"><link rel="icon" href="/dashboard/assets/icon.svg" type="image/svg+xml"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="JMY-RAS"><title>JMY-RAS | Control Center</title>
-  <link rel="stylesheet" href="/dashboard/assets/style.css?v=0.6.0">
+  <link rel="stylesheet" href="/dashboard/assets/style.css?v=0.7.0">
 </head>
 <body>
   <aside class="sidebar">
     <div class="brand"><div class="brand-mark">J</div><div><strong>JMY-RAS</strong><small>REMOTE ACCESS SYSTEM</small></div></div>
-    <nav><a class="active" href="#overview">◈ &nbsp; Overview</a><a href="#devices">▣ &nbsp; Devices</a><a href="#pairing">⌁ &nbsp; Pair a device</a><a href="#host-agent">▤ &nbsp; Host Agent</a><a href="#offline">◷ &nbsp; Offline notes</a><a href="#audit">≡ &nbsp; Audit & security</a></nav>
+    <nav><a class="active" href="#overview">◈ &nbsp; Overview</a><a href="#devices">▣ &nbsp; Devices</a><a href="#pairing">⌁ &nbsp; Pair a device</a><a href="#host-agent">▤ &nbsp; Host Agent</a><a href="#offline">◷ &nbsp; Offline notes</a><a href="#evidence">▧ &nbsp; Forensic evidence</a><a href="#audit">≡ &nbsp; Audit & security</a></nav>
     <div class="sidebar-foot"><span class="dot"></span> Local host dashboard<small>Build 0.5.0 · Host monitoring preview</small></div>
   </aside>
   <main>
@@ -72,6 +72,15 @@
         <div id="ownerDeviceList" class="empty">Owner device inventory will appear after sign in.</div>
         <div class="panel-head"><h3>Recent system audit</h3></div>
         <div id="ownerAuditList" class="empty">System audit events will appear after sign in.</div>
+        <div class="panel-head"><h3>Forensic evidence collection</h3><span class="tag">SHA-256</span></div>
+        <p class="muted">Upload a forensic export or evidence file. Maximum size: 25 MiB. Evidence files are stored privately on the host.</p>
+        <form id="evidenceUploadForm">
+          <label for="evidenceFile">Select evidence file</label>
+          <input id="evidenceFile" type="file" required>
+          <button class="primary" id="evidenceUploadButton" type="submit">Upload and calculate SHA-256</button>
+        </form>
+        <p id="evidenceMessage" class="muted" aria-live="polite">Sign in as owner to manage forensic evidence.</p>
+        <div id="evidenceList" class="empty">Evidence inventory will appear after owner sign in.</div>
       </div>
     </section>
     <section class="panel" id="offline"><div class="panel-head"><div><span class="eyebrow">OFFLINE-FIRST WORKSPACE</span><h2>Offline notes & sync</h2></div><span class="tag" id="connectionState">Checking connection…</span></div>
@@ -86,5 +95,5 @@
     </section>
     <footer>JMY-RAS · Consent-based remote administration & digital forensics <span>Made for authorized systems only.</span></footer>
   </main>
-  <script src="/dashboard/assets/app.js?v=0.6.0"></script>
+  <script src="/dashboard/assets/app.js?v=0.7.0"></script>
 </body></html>
