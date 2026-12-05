@@ -63,6 +63,10 @@ def init_db():
             received_at TEXT NOT NULL,
             FOREIGN KEY(device_id) REFERENCES devices(id)
         );
+        CREATE TABLE IF NOT EXISTS schema_migrations (
+            version TEXT PRIMARY KEY,
+            applied_at TEXT NOT NULL
+        );
         CREATE TABLE IF NOT EXISTS evidence_items (
             id TEXT PRIMARY KEY,
             original_filename TEXT NOT NULL,
