@@ -74,6 +74,31 @@ def test_pairing_and_authenticated_routes(client):
     assert second_claim.status_code == 400
 
 
+def test_owner_pairing_code_requires_owner_authentication():
+    with TestClient(app, client=("192.0.2.21", 50000)) as remote_client:
+        response = remote_client.post("/api/owner/pairing/code")
+    assert response.status_code == 401
+
+
+def test_owner_can_generate_pairing_code_for_remote_device():
+    from backend.owner_auth import create_owner_session
+
+    with TestClient(app, client=("192.0.2.22", 50000)) as remote_client:
+        token, _ = create_owner_session()
+        headers = {"Authorization": f"Bearer {token}"}
+        response = remote_client.post("/api/owner/pairing/code", headers=headers)
+        assert response.status_code == 200
+        assert response.headers["cache-control"] == "no-store"
+        code = response.json()["pairing_code"]
+        claimed = remote_client.post(
+            "/api/pairing/claim",
+            json={"code": code, "device_name": "remote-preview-test", "platform": "Linux"},
+        )
+    assert claimed.status_code == 200
+    assert claimed.headers["cache-control"] == "no-store"
+    assert claimed.json()["device_id"]
+
+
 def test_remote_client_cannot_generate_pairing_code():
     with TestClient(app, client=("192.168.1.50", 50000)) as remote_client:
         response = remote_client.post("/api/pairing/code")

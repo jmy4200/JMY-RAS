@@ -89,6 +89,7 @@ Owner API:
 - `POST /api/owner/devices/{device_id}/revoke` — revoke a device credential.
 - `GET /api/owner/audit/recent` — review recent system-wide audit events.
 - `POST /api/owner/logout` — revoke the current owner session.
+- `POST /api/owner/pairing/code` — generate a one-time pairing code from a hosted dashboard after owner authentication. The existing `POST /api/pairing/code` remains restricted to loopback clients.
 
 Owner login is limited to five failed attempts per source address in a 15-minute window. Owner session tokens are stored as hashes, expire after eight hours, and are returned with no-store cache headers. Successful owner logins, logouts, device inventory access, audit review, and device revocations are recorded in the system audit trail. Device tokens cannot access owner endpoints. Keep the owner password and session token private, and use HTTPS before operating over any network you do not fully trust.
 

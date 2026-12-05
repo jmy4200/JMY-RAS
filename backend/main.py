@@ -169,6 +169,16 @@ def new_pairing_code(request: Request):
     return {"pairing_code": create_pairing_code(), "expires_in_seconds": 300}
 
 
+@app.post("/api/owner/pairing/code", tags=["owner"])
+def owner_new_pairing_code(response: Response, owner=Depends(current_owner)):
+    """Allow an authenticated owner to enroll a device through a hosted dashboard."""
+    code = create_pairing_code()
+    record_owner_action("owner_pairing_code_created", owner["id"])
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Pragma"] = "no-cache"
+    return {"pairing_code": code, "expires_in_seconds": 300}
+
+
 @app.post("/api/pairing/claim", tags=["pairing"])
 def claim_pairing(payload: PairRequest, request: Request, response: Response):
     client_host = request.client.host if request.client else "unknown"
