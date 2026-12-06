@@ -131,3 +131,81 @@ def test_host_agent_upstream_unauthorized_is_not_exposed(monkeypatch, tmp_path):
     monkeypatch.setattr("backend.host_agent_client.build_opener", lambda handler: FakeOpener())
     with pytest.raises(HostAgentUnavailable, match="rejected"):
         fetch_host_agent("/health")
+
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "http://127.0.0.1:8765",
+        "http://100.86.190.101:8765",
+    ],
+)
+def test_host_agent_accepts_loopback_and_tailscale_addresses(monkeypatch, url):
+    monkeypatch.setenv("JMY_HOST_AGENT_URL", url)
+    assert _configuration()[0] == url
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "http://8.8.8.8:8765",
+        "http://100.86.190.101:8765/private",
+        "http://100.86.190.101:8765?token=leak",
+        "http://user:password@100.86.190.101:8765",
+    ],
+)
+def test_host_agent_rejects_public_or_ambiguous_url_components(monkeypatch, url):
+    monkeypatch.setenv("JMY_HOST_AGENT_URL", url)
+    with pytest.raises(HostAgentUnavailable):
+        _configuration()
+
+
+def test_host_agent_rejects_non_json_response(monkeypatch, tmp_path):
+    configure_agent(monkeypatch, tmp_path)
+
+    class FakeResponse:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self, size=-1):
+            return b"not-json"
+
+    class FakeOpener:
+        def open(self, request, timeout):
+            return FakeResponse()
+
+    monkeypatch.setattr(
+        "backend.host_agent_client.build_opener",
+        lambda handler: FakeOpener(),
+    )
+    with pytest.raises(HostAgentUnavailable, match="invalid JSON"):
+        fetch_host_agent("/health")
+
+
+def test_host_agent_rejects_non_object_json_response(monkeypatch, tmp_path):
+    configure_agent(monkeypatch, tmp_path)
+
+    class FakeResponse:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self, size=-1):
+            return b'["unexpected", "list"]'
+
+    class FakeOpener:
+        def open(self, request, timeout):
+            return FakeResponse()
+
+    monkeypatch.setattr(
+        "backend.host_agent_client.build_opener",
+        lambda handler: FakeOpener(),
+    )
+    with pytest.raises(HostAgentUnavailable, match="unexpected response"):
+        fetch_host_agent("/health")
