@@ -1,0 +1,14 @@
+# LAN HTTPS entry point. Port 8443 is deliberately separate from
+# Tailscale Serve's HTTPS listener on port 443.
+jmy-ras.local:8443 {
+    tls internal
+    encode zstd gzip
+
+    header {
+        X-Content-Type-Options "nosniff"
+        Referrer-Policy "no-referrer"
+        Permissions-Policy "camera=(), microphone=(), geolocation=()"
+    }
+
+    reverse_proxy 127.0.0.1:8000
+}
