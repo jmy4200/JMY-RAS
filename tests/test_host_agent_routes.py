@@ -1,12 +1,15 @@
 import pytest
 from fastapi.testclient import TestClient
 
+from backend import db
 from backend.host_agent_client import HostAgentUnavailable
 from backend.main import app
 
 
 @pytest.fixture
-def client():
+def client(tmp_path, monkeypatch):
+    # Keep pairing rate limits and device records isolated between tests.
+    monkeypatch.setattr(db, "DB_PATH", tmp_path / "host-agent-routes.sqlite3")
     with TestClient(app) as test_client:
         yield test_client
 
