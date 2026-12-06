@@ -1,7 +1,6 @@
-# Private LAN HTTPS gateway. The Avahi hostname on the Kali host should be
-# configured as "jmy-ras", making this name resolve as jmy-ras.local.
-# Caddy's internal CA must be trusted by each phone/laptop before use.
-jmy-ras.local {
+# LAN HTTPS entry point. Port 8443 is deliberately separate from
+# Tailscale Serve's HTTPS listener on port 443.
+jmy-ras.local:8443 {
     tls internal
     encode zstd gzip
 
