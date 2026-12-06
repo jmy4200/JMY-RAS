@@ -1,147 +1,175 @@
-# Secure Home LAN Mode
+# Secure Home LAN and Tailscale Access
 
-This deployment runs the JMY-RAS API and dashboard on the home Kali computer.
-Phones and laptops on the same Wi-Fi can reach it without the internet. The
-browser-to-server connection uses HTTPS through Caddy; the API itself listens
-only on loopback.
+JMY-RAS uses **one FastAPI process and one existing data store** for both access
+paths. The API listens on loopback only. Caddy provides HTTPS to trusted devices
+on the home LAN, while Tailscale Serve provides HTTPS to authorized tailnet
+devices. This avoids a second API process, duplicate SQLite databases, split
+device inventories, and divergent evidence/audit histories.
 
-This is a separate local instance from the Render preview. It does not migrate,
-overwrite, or synchronize the Render database.
+This does not migrate, overwrite, or synchronize the Render preview database.
+The existing Render preview remains a separate deployment.
 
-## What works when the internet is down
+## Access paths
 
-- A phone or laptop connected to the same working home Wi-Fi can open the local
-  dashboard and reach the local API.
-- Authenticated device pairing, local notes, system inventory, and the
-  configured local host-agent connection can operate on the LAN.
-- Internet-dependent services, remote access from outside the home, and cloud
-  synchronization are unavailable while the WAN connection is down.
-- The Kali computer and router must remain powered on. A powered-off or sleeping
-  host cannot serve requests.
+- Home Wi-Fi: `https://jmy-ras.local:8443/dashboard/` through Caddy.
+- Away from home: use the HTTPS URL printed by `tailscale serve status`
+  (normally a `.ts.net` hostname) through Tailscale.
+- FastAPI: `127.0.0.1:8000` only; never bind it to `0.0.0.0`.
+- Tailscale Serve uses HTTPS on the tailnet hostname and proxies to the same
+  loopback API.
+- Caddy uses port 8443 so it does not compete with Tailscale Serve's HTTPS
+  listener on port 443.
 
-The PWA app shell is cached by the browser after the first successful HTTPS
-visit. A first-time visit while the internet is already down is possible only
-if the local server and its certificate are already configured and reachable.
+No router port forwarding is needed. Do not expose ports 8000, 8443, or 443
+through the router's WAN interface.
 
-## Network and security design
+## Offline behavior
 
-- API bind address: `127.0.0.1:8000` only.
-- LAN entry point: Caddy HTTPS on TCP port 443.
-- Local name: `jmy-ras.local` (mDNS/Avahi).
-- TLS: Caddy's local internal CA. Each client device must explicitly trust the
-  public root certificate.
-- No router port forwarding. Do not expose ports 8000 or 443 to the public
-  internet.
-- Use a strong WPA2/WPA3 Wi-Fi password and disable guest/client isolation for
-  the trusted devices that need to communicate.
-- Keep the Caddy CA private key on Kali. Never copy or share `root.key`.
+When the internet/WAN is unavailable, a phone connected to the same functioning
+home Wi-Fi can still use the LAN URL, provided the Kali computer, router,
+Avahi, Caddy, and local certificate trust are operational. Access from outside
+the home is unavailable without an internet path for Tailscale. The host and
+router must remain powered on.
 
-A local HTTP-only setup is intentionally not documented as a production option:
-it would expose bearer tokens and owner credentials to anyone able to observe
-the Wi-Fi traffic.
+The PWA app shell can be reopened offline after a successful first load. A
+first-time visit still requires the local server and trusted certificate to be
+available.
 
-## Install on Kali
+## Important: preserve the existing service and data
 
-These instructions assume the repository is at `~/JMY-RAS`. Adjust paths if
-your checkout is elsewhere.
+**Do not install a second `jmy-ras` service.** The existing system service
+already runs the API and owns the active database and evidence directory.
+The deployment drop-in below changes only its bind address to loopback and
+removes its Tailscale startup dependency. It deliberately does not set
+`JMY_DATABASE_PATH` or `JMY_EVIDENCE_DIR`, so the existing `.env` and current
+storage configuration remain in use.
 
-1. Update packages and install the local DNS and HTTPS proxy services. Install
-   Caddy using the official instructions for your Kali/Debian base if it is not
-   available in the configured repositories.
+Before applying the change, back up the current unit:
 
-   ```bash
-   sudo apt update
-   sudo apt install -y avahi-daemon python3-venv
-   sudo systemctl enable --now avahi-daemon
-   ```
+```bash
+sudo cp /etc/systemd/system/jmy-ras.service \
+  /etc/systemd/system/jmy-ras.service.backup
+```
 
-2. Configure Avahi to advertise the host as `jmy-ras.local`. Edit
-   `/etc/avahi/avahi-daemon.conf` and set the following under `[server]`:
+Install the drop-in (from the repository root):
 
-   ```ini
-   host-name=jmy-ras
-   ```
+```bash
+sudo install -d -m 755 /etc/systemd/system/jmy-ras.service.d
+sudo install -m 644 deploy/lan/10-loopback.conf \
+  /etc/systemd/system/jmy-ras.service.d/10-loopback.conf
+sudo systemctl daemon-reload
+sudo systemd-analyze verify /etc/systemd/system/jmy-ras.service
+```
 
-   Restart Avahi:
+Review the effective unit before restarting:
 
-   ```bash
-   sudo systemctl restart avahi-daemon
-   hostname -I
-   ```
+```bash
+systemctl cat jmy-ras.service
+```
 
-3. Create the Python virtual environment and install project dependencies:
+The effective `ExecStart` must show `--host 127.0.0.1 --port 8000`. The
+existing `User`, `WorkingDirectory`, `.env` loading, database path, evidence
+directory, restart policy, and security settings remain unchanged.
 
-   ```bash
-   cd ~/JMY-RAS
-   python3 -m venv .venv
-   . .venv/bin/activate
-   pip install -r requirements.txt
-   deactivate
-   ```
+Apply the change during a maintenance window:
 
-4. Prepare private local storage and the optional environment file:
+```bash
+sudo systemctl restart jmy-ras.service
+sudo systemctl status jmy-ras.service --no-pager
+curl -fsS http://127.0.0.1:8000/api/health
+```
 
-   ```bash
-   install -d -m 700 ~/.local/share/jmy-ras/evidence
-   install -d -m 700 ~/.config/jmy-ras
-   touch ~/.config/jmy-ras/lan.env
-   chmod 600 ~/.config/jmy-ras/lan.env
-   ```
+If the service does not start, restore the backup and restart:
 
-   Configure the owner password hash and host-agent settings in
-   `~/.config/jmy-ras/lan.env` only when needed. Do not commit this file or
-   paste its contents into chat. Example variable names are documented in
-   `.env.example`.
+```bash
+sudo rm -f /etc/systemd/system/jmy-ras.service.d/10-loopback.conf
+sudo systemctl daemon-reload
+sudo systemctl restart jmy-ras.service
+```
 
-5. Install the user service and start it:
+Do not delete or move the existing database or evidence directory.
 
-   ```bash
-   mkdir -p ~/.config/systemd/user
-   cp deploy/lan/jmy-ras.service ~/.config/systemd/user/
-   systemctl --user daemon-reload
-   systemctl --user enable --now jmy-ras.service
-   systemctl --user status jmy-ras.service
-   ```
+## Tailscale remote access
 
-   The service binds only to `127.0.0.1:8000`; it is not directly reachable
-   from other LAN devices.
+The Tailscale daemon must already be installed, logged in, and connected.
+After the loopback API health check succeeds, enable Tailscale Serve:
 
-6. Install Caddy and copy `deploy/lan/Caddyfile` to
-   `/etc/caddy/Caddyfile`. Then validate and reload:
+```bash
+sudo tailscale serve --bg http://127.0.0.1:8000
+sudo tailscale serve status
+```
 
-   ```bash
-   sudo caddy validate --config /etc/caddy/Caddyfile
-   sudo systemctl enable --now caddy
-   sudo systemctl reload caddy
-   ```
+Open the HTTPS hostname displayed by `tailscale serve status`, followed by
+`/dashboard/` or `/docs`. Keep Tailscale access restricted to the intended
+tailnet users/devices. Do not use Funnel and do not publish this service to the
+public internet.
 
-7. Check the local endpoints on Kali:
+To inspect or disable this Serve configuration later:
 
-   ```bash
-   curl -I https://jmy-ras.local/dashboard/
-   curl https://jmy-ras.local/api/health
-   ```
+```bash
+sudo tailscale serve status
+sudo tailscale serve reset
+```
 
-   The first request may show a certificate trust error until Kali and the
-   client devices trust Caddy's local root CA. Do not bypass certificate
-   warnings as a permanent solution.
+Only run `serve reset` if you intend to remove the Serve configuration on this
+machine; it may remove other Serve handlers configured there.
+
+## Install LAN name resolution and HTTPS proxy
+
+Install Avahi and Caddy. Caddy installation instructions depend on the Kali
+repository configuration; use the official Caddy Debian instructions if the
+package is not available from configured repositories.
+
+```bash
+sudo apt update
+sudo apt install -y avahi-daemon
+sudo systemctl enable --now avahi-daemon
+```
+
+Set `host-name=jmy-ras` under the `[server]` section of
+`/etc/avahi/avahi-daemon.conf`, then restart Avahi:
+
+```bash
+sudo systemctl restart avahi-daemon
+hostname -I
+```
+
+Install Caddy using its official package instructions, then copy the project
+configuration:
+
+```bash
+sudo cp deploy/lan/Caddyfile /etc/caddy/Caddyfile
+sudo caddy validate --config /etc/caddy/Caddyfile
+sudo systemctl enable --now caddy
+sudo systemctl reload caddy
+```
+
+Caddy serves only the LAN hostname on TCP port 8443 and proxies to the same
+loopback API. The local address is:
+
+```text
+https://jmy-ras.local:8443/dashboard/
+```
+
+If mDNS does not resolve on the phone, verify that both devices are on the
+trusted Wi-Fi and that the router does not isolate wireless clients. Do not
+work around name-resolution problems by disabling TLS or exposing Uvicorn.
 
 ## Trust Caddy's local root certificate
 
-After Caddy has started for the first time, its public root certificate is
-normally stored at:
+Caddy's internal CA root certificate is commonly located at:
 
 ```text
 /var/lib/caddy/.local/share/caddy/pki/authorities/local/root.crt
 ```
 
-Confirm the actual path on your installation before copying it:
+Confirm the actual path:
 
 ```bash
 sudo find /var/lib/caddy -type f -name root.crt 2>/dev/null
 ```
 
-Install the public certificate into Kali's system trust store:
+Install the public certificate into Kali's trust store:
 
 ```bash
 sudo cp /var/lib/caddy/.local/share/caddy/pki/authorities/local/root.crt \
@@ -149,8 +177,8 @@ sudo cp /var/lib/caddy/.local/share/caddy/pki/authorities/local/root.crt \
 sudo update-ca-certificates
 ```
 
-Transfer only `root.crt` to your own phone/laptop using a trusted method such
-as USB. Verify its SHA-256 fingerprint against the value shown on Kali:
+Transfer only the public `root.crt` to your own phone using a trusted method.
+Verify its SHA-256 fingerprint on Kali before installing it on the phone:
 
 ```bash
 sudo openssl x509 -in \
@@ -158,49 +186,61 @@ sudo openssl x509 -in \
   -noout -fingerprint -sha256
 ```
 
-Install the certificate as a trusted CA on each client device using that
-device's operating-system instructions. Some mobile browsers/apps do not trust
-user-installed CAs; test the browser before relying on the local PWA. Never
-install a certificate received from an unverified source.
+Install it as a trusted CA using the phone's operating-system instructions.
+Some Android versions/browsers do not trust user-installed CAs for every
+application; verify the actual browser behavior. Never copy or share Caddy's
+private `root.key`.
 
-## Open from another device
+## Firewall and network boundaries
 
-1. Connect the phone/laptop to the trusted `jmy 4G` Wi-Fi.
-2. Confirm that `jmy-ras.local` resolves to the Kali computer's current LAN IP.
-3. Open `https://jmy-ras.local/dashboard/`.
-4. Sign in as owner and generate a short-lived pairing code, then pair the
-   device. Store its bearer token only on that trusted device.
-5. Confirm the dashboard reports HTTPS and that authenticated inventory loads.
+- Allow TCP 8443 only from the trusted home LAN subnet.
+- Keep TCP 8000 loopback-only.
+- Tailscale Serve handles remote HTTPS over the private tailnet.
+- Do not create WAN port-forwarding rules for 8000, 8443, or 443.
+- Use a strong Wi-Fi password and avoid guest Wi-Fi/client isolation for
+  devices that must communicate with the host.
 
-If the name does not resolve on a client, check Avahi/mDNS support and the
-router's client-isolation settings. Do not solve name-resolution problems by
-turning off TLS or exposing the API on all interfaces.
-
-## Firewall
-
-Allow TCP 443 only from the trusted home subnet. Determine the actual subnet
-from `ip -4 route` before adding a firewall rule. Do not blindly assume the
-router still uses `192.168.1.0/24`. Do not create WAN port-forwarding rules.
-
-## Operational checks
+Determine the actual LAN subnet before configuring firewall rules:
 
 ```bash
-systemctl --user status jmy-ras.service
-sudo systemctl status caddy
-sudo systemctl status avahi-daemon
-ss -lntp | grep -E ':(443|8000)\\b'
+ip -4 route
 ```
 
-Expected: Caddy listens on the LAN-facing HTTPS port; Uvicorn listens only on
-`127.0.0.1:8000`.
+Do not assume the subnet remains `192.168.1.0/24`.
+
+## Validation
+
+On Kali:
+
+```bash
+sudo systemctl status jmy-ras.service --no-pager
+sudo systemctl status caddy --no-pager
+sudo systemctl status avahi-daemon --no-pager
+ss -lntp | grep -E ':(8000|8443)\\b'
+curl -fsS http://127.0.0.1:8000/api/health
+curl -I https://jmy-ras.local:8443/dashboard/
+sudo tailscale serve status
+```
+
+Expected topology:
+
+- Uvicorn listens on `127.0.0.1:8000` only.
+- Caddy listens on the LAN HTTPS port `8443`.
+- Tailscale Serve exposes the same API to the tailnet over HTTPS.
+- There is exactly one JMY-RAS API process and one active database/evidence
+  location.
+
+On a phone connected to the home Wi-Fi, open
+`https://jmy-ras.local:8443/dashboard/`. When away from home, connect
+Tailscale and open the HTTPS hostname shown by `tailscale serve status`.
 
 ## Limitations
 
-- This is a local LAN instance with its own SQLite database and evidence
-  directory. It is not automatically replicated to Render or Oracle Cloud.
-- While the internet is down, only devices on the same functioning LAN can
-  connect. Access from college or another external network is not possible
-  without a separate working WAN path.
-- The local CA must remain trusted and its private key protected. If the CA is
-  recreated, client trust must be updated.
-- Confirm that the router does not isolate wireless clients from one another.
+- LAN access requires the home router and Kali host to be powered and working.
+- Remote access requires an active internet path and Tailscale connectivity.
+- Render remains a separate preview; this configuration does not synchronize
+  local SQLite data to Render or Oracle Cloud.
+- Screen capture, keyboard/mouse control, remote terminal, and file transfer
+  are separate roadmap features and are not implemented by this deployment.
+- Only install agents and enable remote access on devices you own or are
+  explicitly authorized to administer.
