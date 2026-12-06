@@ -209,16 +209,37 @@ async function refresh() {
     await api("/api/health");
     $("health").textContent = "Healthy";
     $("statusText").textContent = "API online";
-    const system = await api("/api/system/info");
-    $("os").textContent = system.operating_system + " " + system.architecture;
-    $("host").textContent = system.hostname + " · " + system.os_release;
-    $("cpu").textContent = system.cpu_usage_percent + "%";
-    $("cpuBar").style.width = Math.min(100, system.cpu_usage_percent) + "%";
-    $("memory").textContent = system.memory.used_percent + "%";
-    $("memBar").style.width = system.memory.used_percent + "%";
+    const token = sessionStorage.getItem(TOKEN_KEY);
+    if (!token) {
+      $("os").textContent = "Pair a device to view";
+      $("host").textContent = "Authentication required";
+      $("cpu").textContent = "—";
+      $("memory").textContent = "—";
+      $("cpuBar").style.width = "0%";
+      $("memBar").style.width = "0%";
+    } else {
+      try {
+        const system = await api("/api/system/info", {
+          headers: { Authorization: "Bearer " + token }
+        });
+        $("os").textContent = system.operating_system + " " + system.architecture;
+        $("host").textContent = system.hostname + " · " + system.os_release;
+        $("cpu").textContent = system.cpu_usage_percent + "%";
+        $("cpuBar").style.width = Math.min(100, system.cpu_usage_percent) + "%";
+        $("memory").textContent = system.memory.used_percent + "%";
+        $("memBar").style.width = system.memory.used_percent + "%";
+      } catch (error) {
+        $("os").textContent = "Unavailable";
+        $("host").textContent = error.message;
+        $("cpu").textContent = "—";
+        $("memory").textContent = "—";
+        $("cpuBar").style.width = "0%";
+        $("memBar").style.width = "0%";
+      }
+    }
   } catch (error) {
     $("health").textContent = "Offline";
-    $("statusText").textContent = "Host unavailable";
+    $("statusText").textContent = "API unavailable";
   }
   setConnectionLabel();
 }
