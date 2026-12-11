@@ -10,6 +10,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import (
     HTTPRedirectHandler,
+    ProxyHandler,
     Request,
     build_opener,
 )
@@ -29,12 +30,14 @@ class _RejectRedirects(HTTPRedirectHandler):
         return None
 
 
-def _configuration() -> tuple[str, str]:
+def _configuration() -> tuple[str, str, str | None]:
     base_url = os.environ.get("JMY_HOST_AGENT_URL", "").strip().rstrip("/")
     token_file = os.environ.get(
         "JMY_HOST_AGENT_TOKEN_FILE",
         str(Path.home() / ".config" / "jmy-ras" / "agent.token"),
     )
+    proxy_url = os.environ.get("JMY_HOST_AGENT_HTTP_PROXY", "").strip() or None
+
     if not base_url:
         raise HostAgentUnavailable("Host agent URL is not configured")
     parsed = urlsplit(base_url)
@@ -44,20 +47,44 @@ def _configuration() -> tuple[str, str]:
         raise HostAgentUnavailable("Host agent URL must contain only scheme, address and port")
     try:
         address = ipaddress.ip_address(parsed.hostname)
+        port = parsed.port
     except ValueError as exc:
         raise HostAgentUnavailable("Host agent URL must use a literal loopback or Tailscale IPv4 address") from exc
     if not isinstance(address, ipaddress.IPv4Address):
         raise HostAgentUnavailable("Only IPv4 host-agent addresses are supported")
+    if port is None or not 1 <= port <= 65535:
+        raise HostAgentUnavailable("Host agent URL must include a valid TCP port")
     if not address.is_loopback and address not in TAILSCALE_IPV4_NETWORK:
         raise HostAgentUnavailable("Host agent URL must use loopback or a Tailscale IPv4 address")
-    return base_url, token_file
+
+    if proxy_url:
+        proxy = urlsplit(proxy_url)
+        try:
+            proxy_address = ipaddress.ip_address(proxy.hostname or "")
+            proxy_port = proxy.port
+        except ValueError as exc:
+            raise HostAgentUnavailable("Host-agent HTTP proxy must use a loopback IP and explicit port") from exc
+        if (
+            proxy.scheme != "http"
+            or not proxy_address.is_loopback
+            or proxy_port is None
+            or not 1 <= proxy_port <= 65535
+            or proxy.username
+            or proxy.password
+            or proxy.path not in ("", "/")
+            or proxy.query
+            or proxy.fragment
+        ):
+            raise HostAgentUnavailable("Host-agent HTTP proxy must use a loopback HTTP address and explicit port")
+
+    return base_url, token_file, proxy_url
 
 
 def fetch_host_agent(endpoint: str) -> dict:
     """Fetch a fixed read-only endpoint using the host-agent token kept on the server."""
     if endpoint not in {"/health", "/v1/host"}:
         raise ValueError("Unsupported host-agent endpoint")
-    base_url, token_file = _configuration()
+    base_url, token_file, proxy_url = _configuration()
     path = Path(token_file).expanduser()
     try:
         info = path.stat()
@@ -74,9 +101,10 @@ def fetch_host_agent(endpoint: str) -> dict:
         headers={"Authorization": f"Bearer {token}", "Accept": "application/json"},
         method="GET",
     )
-    # urllib's default opener follows redirects. A redirect could disclose the
-    # server-side bearer token to a different endpoint, so redirects are rejected.
-    opener = build_opener(_RejectRedirects())
+    # Do not inherit ambient HTTP_PROXY variables. Only use the explicitly
+    # configured loopback Tailscale userspace proxy, when one is configured.
+    proxies = {"http": proxy_url} if proxy_url else {}
+    opener = build_opener(ProxyHandler(proxies), _RejectRedirects())
     try:
         with opener.open(request, timeout=3) as response:
             body = response.read(MAX_RESPONSE_BYTES + 1)
