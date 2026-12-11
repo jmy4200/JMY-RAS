@@ -20,7 +20,6 @@ if [ -n "${TS_AUTHKEY:-}" ] || [ -n "${JMY_HOST_AGENT_URL:-}" ] || [ -n "${JMY_H
     --tun=userspace-networking \
     --state=mem: \
     --socket="$TS_SOCKET" \
-    --socks5-server=127.0.0.1:1055 \
     --outbound-http-proxy-listen=127.0.0.1:1055 &
 
   # Wait for the local daemon socket before authenticating this ephemeral node.
