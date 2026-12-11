@@ -15,7 +15,7 @@ See:
 - [Cloud/private-network deployment guide](docs/PRIVATE_HOST_CONNECTIVITY.md)
 - [Online/offline remote access roadmap](docs/ONLINE_OFFLINE_REMOTE_ACCESS_PLAN.md)
 
-The agent defaults to loopback and may bind remotely only to an IPv4 address assigned to `tailscale0`. The cloud backend must join the same private Tailscale tailnet to reach a home Kali agent. Never use `0.0.0.0`, public port forwarding, or expose the agent to the public internet.
+The agent defaults to loopback and may bind remotely only to an IPv4 address assigned to `tailscale0`. The cloud backend must join the same private Tailscale tailnet to reach a home Kali agent. The Render Blueprint includes an experimental Docker/userspace Tailscale outbound path; it is disabled until its secrets are configured. Never use `0.0.0.0`, public port forwarding, or expose the agent to the public internet.
 
 ## Goals
 
