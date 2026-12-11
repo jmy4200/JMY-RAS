@@ -34,5 +34,7 @@ jobs:
           node --check frontend/dashboard/sw.js
       - name: Validate Render startup script
         run: sh -n deploy/render/start.sh
+      - name: Build Render Docker image
+        run: docker build --tag jmy-ras-preview:ci .
       - name: Run tests
         run: pytest -v
