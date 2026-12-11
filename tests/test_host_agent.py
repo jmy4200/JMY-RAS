@@ -6,7 +6,12 @@ from types import SimpleNamespace
 
 import pytest
 
-from host_agent.agent import build_host_info, load_or_create_token, validate_bind_address
+from host_agent.agent import (
+    build_host_info,
+    load_or_create_token,
+    resolve_bind_address,
+    validate_bind_address,
+)
 
 
 def test_agent_token_is_created_with_private_permissions(tmp_path):
@@ -56,3 +61,33 @@ def test_unassigned_tailscale_address_is_rejected(monkeypatch):
     monkeypatch.setattr("host_agent.agent.psutil.net_if_addrs", lambda: {"tailscale0": []})
     with pytest.raises(ValueError, match="not assigned"):
         validate_bind_address("100.86.190.101")
+
+
+def test_tailscale_selector_resolves_current_assigned_ipv4(monkeypatch):
+    monkeypatch.setattr("host_agent.agent.shutil.which", lambda _name: "/usr/bin/tailscale")
+    monkeypatch.setattr(
+        "host_agent.agent.subprocess.run",
+        lambda *args, **kwargs: SimpleNamespace(stdout="100.86.190.101\n"),
+    )
+    monkeypatch.setattr(
+        "host_agent.agent.psutil.net_if_addrs",
+        lambda: {"tailscale0": [SimpleNamespace(family=socket.AF_INET, address="100.86.190.101")]},
+    )
+    assert resolve_bind_address("tailscale") == "100.86.190.101"
+
+
+def test_tailscale_selector_rejects_missing_cli(monkeypatch):
+    monkeypatch.setattr("host_agent.agent.shutil.which", lambda _name: None)
+    with pytest.raises(ValueError, match="CLI was not found"):
+        resolve_bind_address("tailscale")
+
+
+def test_tailscale_selector_rejects_unassigned_address(monkeypatch):
+    monkeypatch.setattr("host_agent.agent.shutil.which", lambda _name: "/usr/bin/tailscale")
+    monkeypatch.setattr(
+        "host_agent.agent.subprocess.run",
+        lambda *args, **kwargs: SimpleNamespace(stdout="100.86.190.101\n"),
+    )
+    monkeypatch.setattr("host_agent.agent.psutil.net_if_addrs", lambda: {"tailscale0": []})
+    with pytest.raises(ValueError, match="not assigned"):
+        resolve_bind_address("tailscale")

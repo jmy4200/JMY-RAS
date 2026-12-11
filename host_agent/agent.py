@@ -13,8 +13,10 @@ import json
 import os
 import platform
 import secrets
+import shutil
 import socket
 import stat
+import subprocess
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -45,6 +47,33 @@ def validate_bind_address(bind_ip: str) -> None:
     }
     if str(address) not in tailscale_addresses:
         raise ValueError("The requested address is not assigned to the local tailscale0 interface")
+
+
+def resolve_bind_address(bind_ip: str) -> str:
+    """Resolve the explicit 'tailscale' selector to the current Tailscale IPv4 address."""
+    if bind_ip != "tailscale":
+        validate_bind_address(bind_ip)
+        return bind_ip
+
+    executable = shutil.which("tailscale")
+    if not executable:
+        raise ValueError("Tailscale CLI was not found; install/start Tailscale before starting the agent")
+    try:
+        result = subprocess.run(
+            [executable, "ip", "-4"],
+            check=True,
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise ValueError("Could not obtain the current Tailscale IPv4 address") from exc
+
+    address = result.stdout.strip()
+    if not address:
+        raise ValueError("Tailscale did not return an IPv4 address; is this device connected?")
+    validate_bind_address(address)
+    return address
 
 
 def token_path() -> Path:
@@ -151,21 +180,24 @@ def make_handler(token: str):
 
 def main():
     parser = argparse.ArgumentParser(description="JMY-RAS Kali/Linux host agent (read-only)")
-    parser.add_argument("--bind", default="127.0.0.1",
-                        help="127.0.0.1 or the assigned Tailscale IPv4 address; wildcard binds are rejected")
+    parser.add_argument(
+        "--bind",
+        default="127.0.0.1",
+        help="127.0.0.1, 'tailscale' (auto-detect), or an assigned Tailscale IPv4 address",
+    )
     parser.add_argument("--port", type=int, default=8765)
     args = parser.parse_args()
     if not 1 <= args.port <= 65535:
         parser.error("--port must be between 1 and 65535")
     try:
-        validate_bind_address(args.bind)
+        bind_address = resolve_bind_address(args.bind)
     except ValueError as error:
         parser.error(str(error))
 
     token = load_or_create_token()
-    server = ThreadingHTTPServer((args.bind, args.port), make_handler(token))
+    server = ThreadingHTTPServer((bind_address, args.port), make_handler(token))
     server.daemon_threads = True
-    print(f"JMY-RAS Linux Host Agent {APP_VERSION} running on http://{args.bind}:{args.port}")
+    print(f"JMY-RAS Linux Host Agent {APP_VERSION} running on http://{bind_address}:{args.port}")
     print(f"Token file: {token_path()} (permissions must remain 600)")
     print("Read-only host inventory only. Stop with Ctrl+C. Do not expose outside a private VPN.")
     try:
