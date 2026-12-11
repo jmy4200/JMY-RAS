@@ -32,5 +32,7 @@ jobs:
         run: |
           node --check frontend/dashboard/assets/app.js
           node --check frontend/dashboard/sw.js
+      - name: Validate Render startup script
+        run: sh -n deploy/render/start.sh
       - name: Run tests
         run: pytest -v
