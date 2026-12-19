@@ -38,3 +38,18 @@ def test_dashboard_assets_are_served():
     assert "Dashboard/API transport is not encrypted" in js.text
     assert "/api/owner/devices" in js.text
     assert "/api/owner/audit/recent" in js.text
+
+def test_host_agent_refresh_guard_does_not_lock_when_token_is_missing():
+    from pathlib import Path
+
+    script = Path("frontend/dashboard/assets/app.js").read_text(encoding="utf-8")
+    start = script.index("async function refreshHostAgent()")
+    end = script.index("\nasync function refresh()", start)
+    function = script[start:end]
+
+    token_check = function.index('if (!token)')
+    lock_acquire = function.index("hostAgentRefreshInFlight = true")
+    lock_release = function.index("hostAgentRefreshInFlight = false")
+
+    assert token_check < lock_acquire
+    assert lock_release > function.index("} finally {")
