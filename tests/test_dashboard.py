@@ -34,6 +34,8 @@ def test_dashboard_assets_are_served():
     assert "Last checked " in js.text
     assert "Response time " in js.text
     assert "checkStartedAt" in js.text
+    assert 'document.addEventListener("visibilitychange"' in js.text
+    assert 'document.visibilityState === "visible"' in js.text
     assert "OWNER_TOKEN_KEY" in js.text
     assert "updateTransportSecurityStatus" in js.text
     assert "showPage" in js.text
