@@ -31,6 +31,9 @@ def test_dashboard_assets_are_served():
     assert "api/system/info" in js.text
     assert "api/host-agent/health" in js.text
     assert "api/host-agent/host" in js.text
+    assert "Last checked " in js.text
+    assert "Response time " in js.text
+    assert "checkStartedAt" in js.text
     assert "OWNER_TOKEN_KEY" in js.text
     assert "updateTransportSecurityStatus" in js.text
     assert "showPage" in js.text
