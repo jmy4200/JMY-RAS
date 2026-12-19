@@ -769,7 +769,19 @@ if (savedToken) {
   refreshHostAgent();
   syncQueue();
 }
-setInterval(() => { refresh(); if ($("token").value.trim()) refreshHostAgent(); syncQueue(); }, 30000);
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && $("token").value.trim()) {
+    refreshHostAgent();
+  }
+});
+
+setInterval(() => {
+  refresh();
+  if (document.visibilityState === "visible" && $("token").value.trim()) {
+    refreshHostAgent();
+  }
+  syncQueue();
+}, 30000);
 
 if ("serviceWorker" in navigator &&
     (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
