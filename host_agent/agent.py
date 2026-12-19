@@ -13,10 +13,8 @@ import json
 import os
 import platform
 import secrets
-import shutil
 import socket
 import stat
-import subprocess
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -50,28 +48,22 @@ def validate_bind_address(bind_ip: str) -> None:
 
 
 def resolve_bind_address(bind_ip: str) -> str:
-    """Resolve the explicit 'tailscale' selector to the current Tailscale IPv4 address."""
+    """Resolve 'tailscale' from the assigned interface without requiring CLI privileges."""
     if bind_ip != "tailscale":
         validate_bind_address(bind_ip)
         return bind_ip
 
-    executable = shutil.which("tailscale")
-    if not executable:
-        raise ValueError("Tailscale CLI was not found; install/start Tailscale before starting the agent")
-    try:
-        result = subprocess.run(
-            [executable, "ip", "-4"],
-            check=True,
-            capture_output=True,
-            text=True,
-            timeout=5,
-        )
-    except (OSError, subprocess.SubprocessError) as exc:
-        raise ValueError("Could not obtain the current Tailscale IPv4 address") from exc
-
-    address = result.stdout.strip()
-    if not address:
-        raise ValueError("Tailscale did not return an IPv4 address; is this device connected?")
+    addresses = {
+        item.address
+        for item in psutil.net_if_addrs().get("tailscale0", [])
+        if item.family == socket.AF_INET
+        and ipaddress.ip_address(item.address) in TAILSCALE_IPV4_NETWORK
+    }
+    if not addresses:
+        raise ValueError("No Tailscale IPv4 address is assigned to tailscale0; is Tailscale connected?")
+    if len(addresses) != 1:
+        raise ValueError("Multiple Tailscale IPv4 addresses were found; specify the intended address explicitly")
+    address = next(iter(addresses))
     validate_bind_address(address)
     return address
 
