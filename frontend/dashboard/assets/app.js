@@ -155,6 +155,8 @@ async function refreshHostAgent() {
   button.disabled = true;
   button.textContent = "Loading…";
   $("hostAgentMessage").textContent = "Requesting authenticated health and inventory from the host agent…";
+  const checkStartedAt = performance.now();
+  const checkedAt = () => new Date().toLocaleTimeString();
   try {
     const headers = { Authorization: "Bearer " + token };
     const [health, host] = await Promise.all([
@@ -196,11 +198,17 @@ async function refreshHostAgent() {
       " · Remote command execution: " + (security.remote_command_execution ? "enabled" : "disabled");
     setHostAgentStatus(health.status === "healthy" ? "Connected" : "Degraded",
       health.status === "healthy" ? "" : "warning");
-    $("hostAgentMessage").textContent = "Host inventory updated successfully.";
+    const responseTimeMs = Math.round(performance.now() - checkStartedAt);
+    $("hostAgentMessage").textContent =
+      "Host inventory updated · Last checked " + checkedAt() +
+      " · Response time " + responseTimeMs + " ms.";
   } catch (error) {
     const invalidToken = error.message === "Invalid access token" || error.message === "Bearer token required";
     setHostAgentStatus(invalidToken ? "Authentication failed" : "Agent unavailable");
-    $("hostAgentMessage").textContent = "Could not retrieve host information: " + error.message;
+    const responseTimeMs = Math.round(performance.now() - checkStartedAt);
+    $("hostAgentMessage").textContent =
+      "Check failed · Last checked " + checkedAt() +
+      " · " + responseTimeMs + " ms · " + error.message;
     clearHostAgentDetails();
   } finally {
     button.disabled = false;
