@@ -34,7 +34,7 @@ self.addEventListener("fetch", event => {
   event.respondWith(
     fetch(event.request).then(response => {
       const cacheControl = response.headers.get("Cache-Control") || "";
-      if (response.ok && !/\\bno-store\\b/i.test(cacheControl) && response.type !== "opaque") {
+      if (response.ok && !/\bno-store\b/i.test(cacheControl) && response.type !== "opaque") {
         const copy = response.clone();
         caches.open(CACHE_NAME).then(cache => cache.put(event.request, copy));
       }
