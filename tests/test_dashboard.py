@@ -67,5 +67,5 @@ def test_service_worker_caches_only_safe_dashboard_responses():
     assert 'url.origin !== self.location.origin' in worker
     assert '!url.pathname.startsWith("/dashboard/")' in worker
     assert 'event.request.headers.has("Authorization")' in worker
-    assert r'/\\bno-store\\b/i.test(cacheControl)' in worker
+    assert r'/\bno-store\b/i.test(cacheControl)' in worker
     assert 'response.type !== "opaque"' in worker
