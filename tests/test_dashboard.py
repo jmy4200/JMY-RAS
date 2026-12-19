@@ -58,3 +58,14 @@ def test_host_agent_refresh_guard_does_not_lock_when_token_is_missing():
 
     assert token_check < lock_acquire
     assert lock_release > function.index("} finally {")
+
+
+def test_service_worker_caches_only_safe_dashboard_responses():
+    from pathlib import Path
+
+    worker = Path("frontend/dashboard/sw.js").read_text(encoding="utf-8")
+    assert 'url.origin !== self.location.origin' in worker
+    assert '!url.pathname.startsWith("/dashboard/")' in worker
+    assert 'event.request.headers.has("Authorization")' in worker
+    assert r'/\\bno-store\\b/i.test(cacheControl)' in worker
+    assert 'response.type !== "opaque"' in worker
