@@ -63,12 +63,7 @@ def test_unassigned_tailscale_address_is_rejected(monkeypatch):
         validate_bind_address("100.86.190.101")
 
 
-def test_tailscale_selector_resolves_current_assigned_ipv4(monkeypatch):
-    monkeypatch.setattr("host_agent.agent.shutil.which", lambda _name: "/usr/bin/tailscale")
-    monkeypatch.setattr(
-        "host_agent.agent.subprocess.run",
-        lambda *args, **kwargs: SimpleNamespace(stdout="100.86.190.101\n"),
-    )
+def test_tailscale_selector_resolves_assigned_interface_address(monkeypatch):
     monkeypatch.setattr(
         "host_agent.agent.psutil.net_if_addrs",
         lambda: {"tailscale0": [SimpleNamespace(family=socket.AF_INET, address="100.86.190.101")]},
@@ -76,18 +71,21 @@ def test_tailscale_selector_resolves_current_assigned_ipv4(monkeypatch):
     assert resolve_bind_address("tailscale") == "100.86.190.101"
 
 
-def test_tailscale_selector_rejects_missing_cli(monkeypatch):
-    monkeypatch.setattr("host_agent.agent.shutil.which", lambda _name: None)
-    with pytest.raises(ValueError, match="CLI was not found"):
+def test_tailscale_selector_rejects_missing_interface_address(monkeypatch):
+    monkeypatch.setattr("host_agent.agent.psutil.net_if_addrs", lambda: {"tailscale0": []})
+    with pytest.raises(ValueError, match="No Tailscale IPv4 address"):
         resolve_bind_address("tailscale")
 
 
-def test_tailscale_selector_rejects_unassigned_address(monkeypatch):
-    monkeypatch.setattr("host_agent.agent.shutil.which", lambda _name: "/usr/bin/tailscale")
+def test_tailscale_selector_rejects_ambiguous_interface_addresses(monkeypatch):
     monkeypatch.setattr(
-        "host_agent.agent.subprocess.run",
-        lambda *args, **kwargs: SimpleNamespace(stdout="100.86.190.101\n"),
+        "host_agent.agent.psutil.net_if_addrs",
+        lambda: {
+            "tailscale0": [
+                SimpleNamespace(family=socket.AF_INET, address="100.86.190.101"),
+                SimpleNamespace(family=socket.AF_INET, address="100.86.190.102"),
+            ]
+        },
     )
-    monkeypatch.setattr("host_agent.agent.psutil.net_if_addrs", lambda: {"tailscale0": []})
-    with pytest.raises(ValueError, match="not assigned"):
+    with pytest.raises(ValueError, match="Multiple Tailscale IPv4 addresses"):
         resolve_bind_address("tailscale")
