@@ -142,7 +142,6 @@ let hostAgentRefreshInFlight = false;
 
 async function refreshHostAgent() {
   if (hostAgentRefreshInFlight) return;
-  hostAgentRefreshInFlight = true;
   const button = $("refreshHostAgent");
   const token = $("token").value.trim();
   if (!token) {
@@ -152,6 +151,7 @@ async function refreshHostAgent() {
     return;
   }
 
+  hostAgentRefreshInFlight = true;
   button.disabled = true;
   button.textContent = "Loading…";
   $("hostAgentMessage").textContent = "Requesting authenticated health and inventory from the host agent…";
