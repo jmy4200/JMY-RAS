@@ -24,11 +24,17 @@ self.addEventListener("activate", event => {
 
 self.addEventListener("fetch", event => {
   const url = new URL(event.request.url);
-  if (event.request.method !== "GET" || url.pathname.startsWith("/api/")) return;
+  if (
+    event.request.method !== "GET" ||
+    url.origin !== self.location.origin ||
+    !url.pathname.startsWith("/dashboard/") ||
+    event.request.headers.has("Authorization")
+  ) return;
 
   event.respondWith(
     fetch(event.request).then(response => {
-      if (response.ok && url.origin === self.location.origin) {
+      const cacheControl = response.headers.get("Cache-Control") || "";
+      if (response.ok && !/\\bno-store\\b/i.test(cacheControl) && response.type !== "opaque") {
         const copy = response.clone();
         caches.open(CACHE_NAME).then(cache => cache.put(event.request, copy));
       }
