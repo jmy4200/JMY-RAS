@@ -138,7 +138,11 @@ function clearHostAgentDetails() {
   $("hostAgentSecurity").textContent = "Security details will appear after authentication.";
 }
 
+let hostAgentRefreshInFlight = false;
+
 async function refreshHostAgent() {
+  if (hostAgentRefreshInFlight) return;
+  hostAgentRefreshInFlight = true;
   const button = $("refreshHostAgent");
   const token = $("token").value.trim();
   if (!token) {
@@ -201,6 +205,7 @@ async function refreshHostAgent() {
   } finally {
     button.disabled = false;
     button.textContent = "↻ Refresh";
+    hostAgentRefreshInFlight = false;
   }
 }
 
