@@ -48,12 +48,14 @@ def test_evidence_upload_hash_verify_download_and_custody(tmp_path, monkeypatch)
         evidence_id = item["evidence_id"]
         listed = client.get("/api/owner/evidence", headers=headers)
         assert listed.status_code == 200
+        assert listed.headers["cache-control"] == "no-store"
         assert listed.json()["evidence"][0]["id"] == evidence_id
 
         verified = client.post(
             f"/api/owner/evidence/{evidence_id}/verify", headers=headers
         )
         assert verified.status_code == 200
+        assert verified.headers["cache-control"] == "no-store"
         assert verified.json()["integrity_valid"] is True
 
         note = client.post(
@@ -62,6 +64,7 @@ def test_evidence_upload_hash_verify_download_and_custody(tmp_path, monkeypatch)
             headers=headers,
         )
         assert note.status_code == 200
+        assert note.headers["cache-control"] == "no-store"
 
         download = client.get(
             f"/api/owner/evidence/{evidence_id}/download", headers=headers
@@ -73,6 +76,7 @@ def test_evidence_upload_hash_verify_download_and_custody(tmp_path, monkeypatch)
 
         detail = client.get(f"/api/owner/evidence/{evidence_id}", headers=headers)
         assert detail.status_code == 200
+        assert detail.headers["cache-control"] == "no-store"
         actions = [event["action"] for event in detail.json()["custody"]]
         assert actions == ["collected", "integrity_verified", "custody_note", "downloaded"]
         assert json.loads(detail.json()["custody"][0]["details"])["sha256"] == item["sha256"]
@@ -81,6 +85,7 @@ def test_evidence_upload_hash_verify_download_and_custody(tmp_path, monkeypatch)
             f"/api/owner/evidence/{evidence_id}/verify-custody", headers=headers
         )
         assert chain.status_code == 200
+        assert chain.headers["cache-control"] == "no-store"
         assert chain.json()["chain_valid"] is True
         assert chain.json()["event_count"] == 4
         custody_events = detail.json()["custody"]
