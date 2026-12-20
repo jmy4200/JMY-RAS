@@ -21,6 +21,7 @@ const PAGE_META = {
  pairing:["Device pairing","Enroll a trusted device using a one-time code."],
  "host-agent":["Host Agent","Authenticated host health and read-only inventory."],
  owner:["Owner console","Owner-only device administration and forensic evidence."],
+ evidence:["Evidence collection","Owner-only forensic evidence intake, integrity verification, and custody records."],
  offline:["Offline notes","Create and synchronize local operational notes."],
  audit:["Security & audit","Review transport security and system safeguards."]
 };
