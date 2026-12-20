@@ -39,6 +39,7 @@ def test_dashboard_assets_are_served():
     assert "OWNER_TOKEN_KEY" in js.text
     assert "updateTransportSecurityStatus" in js.text
     assert "showPage" in js.text
+    assert 'evidence:["Evidence collection","Owner-only forensic evidence intake, integrity verification, and custody records."]' in js.text
     assert "beforeinstallprompt" in js.text
     assert "Dashboard/API transport is not encrypted" in js.text
     assert "/api/owner/devices" in js.text
