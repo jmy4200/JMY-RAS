@@ -1,3 +1,4 @@
+from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 import hashlib
 import uuid
@@ -39,17 +40,19 @@ from .owner_auth import (
 from .owner_password import verify_password
 from . import evidence, acquisition
 
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    init_db()
+    evidence.migrate_custody_chain()
+    yield
+
+
 app = FastAPI(
     title="JMY Remote Access System",
     description="Consent-based remote administration and digital forensics development platform.",
     version="0.9.0",
+    lifespan=lifespan,
 )
-
-
-@app.on_event("startup")
-def startup():
-    init_db()
-    evidence.migrate_custody_chain()
 
 
 class PairRequest(BaseModel):
