@@ -771,16 +771,16 @@ if (savedToken) {
   syncQueue();
 }
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible" && $("token").value.trim()) {
-    refreshHostAgent();
-  }
+  if (document.visibilityState !== "visible") return;
+  refresh();
+  if ($("token").value.trim()) refreshHostAgent();
+  syncQueue();
 });
 
 setInterval(() => {
+  if (document.visibilityState !== "visible") return;
   refresh();
-  if (document.visibilityState === "visible" && $("token").value.trim()) {
-    refreshHostAgent();
-  }
+  if ($("token").value.trim()) refreshHostAgent();
   syncQueue();
 }, 30000);
 
