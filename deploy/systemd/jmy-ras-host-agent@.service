@@ -1,0 +1,27 @@
+[Unit]
+Description=JMY-RAS read-only Linux Host Agent for user %i
+Documentation=https://github.com/jmy4200/JMY-RAS/tree/main/host_agent
+Wants=network-online.target
+After=network-online.target tailscaled.service
+Requires=tailscaled.service
+
+[Service]
+Type=simple
+User=%i
+WorkingDirectory=%h/JMY-RAS
+ExecStart=/usr/bin/python3 %h/JMY-RAS/host_agent/agent.py --bind tailscale --port 8765
+Restart=on-failure
+RestartSec=5
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+
+[Install]
+WantedBy=multi-user.target

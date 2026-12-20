@@ -47,6 +47,27 @@ def validate_bind_address(bind_ip: str) -> None:
         raise ValueError("The requested address is not assigned to the local tailscale0 interface")
 
 
+def resolve_bind_address(bind_ip: str) -> str:
+    """Resolve 'tailscale' from the assigned interface without requiring CLI privileges."""
+    if bind_ip != "tailscale":
+        validate_bind_address(bind_ip)
+        return bind_ip
+
+    addresses = {
+        item.address
+        for item in psutil.net_if_addrs().get("tailscale0", [])
+        if item.family == socket.AF_INET
+        and ipaddress.ip_address(item.address) in TAILSCALE_IPV4_NETWORK
+    }
+    if not addresses:
+        raise ValueError("No Tailscale IPv4 address is assigned to tailscale0; is Tailscale connected?")
+    if len(addresses) != 1:
+        raise ValueError("Multiple Tailscale IPv4 addresses were found; specify the intended address explicitly")
+    address = next(iter(addresses))
+    validate_bind_address(address)
+    return address
+
+
 def token_path() -> Path:
     configured = os.environ.get("JMY_AGENT_TOKEN_FILE")
     if configured:
@@ -151,21 +172,24 @@ def make_handler(token: str):
 
 def main():
     parser = argparse.ArgumentParser(description="JMY-RAS Kali/Linux host agent (read-only)")
-    parser.add_argument("--bind", default="127.0.0.1",
-                        help="127.0.0.1 or the assigned Tailscale IPv4 address; wildcard binds are rejected")
+    parser.add_argument(
+        "--bind",
+        default="127.0.0.1",
+        help="127.0.0.1, 'tailscale' (auto-detect), or an assigned Tailscale IPv4 address",
+    )
     parser.add_argument("--port", type=int, default=8765)
     args = parser.parse_args()
     if not 1 <= args.port <= 65535:
         parser.error("--port must be between 1 and 65535")
     try:
-        validate_bind_address(args.bind)
+        bind_address = resolve_bind_address(args.bind)
     except ValueError as error:
         parser.error(str(error))
 
     token = load_or_create_token()
-    server = ThreadingHTTPServer((args.bind, args.port), make_handler(token))
+    server = ThreadingHTTPServer((bind_address, args.port), make_handler(token))
     server.daemon_threads = True
-    print(f"JMY-RAS Linux Host Agent {APP_VERSION} running on http://{args.bind}:{args.port}")
+    print(f"JMY-RAS Linux Host Agent {APP_VERSION} running on http://{bind_address}:{args.port}")
     print(f"Token file: {token_path()} (permissions must remain 600)")
     print("Read-only host inventory only. Stop with Ctrl+C. Do not expose outside a private VPN.")
     try:

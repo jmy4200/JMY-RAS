@@ -1,3 +1,4 @@
+from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 import hashlib
 import uuid
@@ -39,17 +40,19 @@ from .owner_auth import (
 from .owner_password import verify_password
 from . import evidence, acquisition
 
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    init_db()
+    evidence.migrate_custody_chain()
+    yield
+
+
 app = FastAPI(
     title="JMY Remote Access System",
     description="Consent-based remote administration and digital forensics development platform.",
     version="0.9.0",
+    lifespan=lifespan,
 )
-
-
-@app.on_event("startup")
-def startup():
-    init_db()
-    evidence.migrate_custody_chain()
 
 
 class PairRequest(BaseModel):
@@ -380,20 +383,24 @@ async def upload_evidence(
 
 
 @app.get("/api/owner/evidence", tags=["forensic evidence"])
-def owner_list_evidence(limit: int = 100, owner=Depends(current_owner)):
+def owner_list_evidence(response: Response, limit: int = 100, owner=Depends(current_owner)):
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Pragma"] = "no-cache"
     return {"evidence": evidence.list_evidence(limit)}
 
 
 @app.get("/api/owner/evidence/{evidence_id}", tags=["forensic evidence"])
-def owner_get_evidence(evidence_id: str, owner=Depends(current_owner)):
+def owner_get_evidence(evidence_id: str, response: Response, owner=Depends(current_owner)):
     item = evidence.get_evidence(evidence_id)
     if item is None:
         raise HTTPException(status_code=404, detail="Evidence item not found")
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Pragma"] = "no-cache"
     return item
 
 
 @app.post("/api/owner/evidence/{evidence_id}/verify", tags=["forensic evidence"])
-def owner_verify_evidence(evidence_id: str, owner=Depends(current_owner)):
+def owner_verify_evidence(evidence_id: str, response: Response, owner=Depends(current_owner)):
     try:
         result, valid = evidence.verify_evidence(evidence_id)
         evidence.record_custody(
@@ -404,16 +411,20 @@ def owner_verify_evidence(evidence_id: str, owner=Depends(current_owner)):
         )
     except evidence.EvidenceError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Pragma"] = "no-cache"
     return result
 
 
 @app.post("/api/owner/evidence/{evidence_id}/verify-custody", tags=["forensic evidence"])
-def owner_verify_evidence_custody(evidence_id: str, owner=Depends(current_owner)):
+def owner_verify_evidence_custody(evidence_id: str, response: Response, owner=Depends(current_owner)):
     try:
         result = evidence.verify_custody_chain(evidence_id)
         evidence.record_chain_verification(evidence_id, owner["id"], result)
     except evidence.EvidenceError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Pragma"] = "no-cache"
     return result
 
 
@@ -449,6 +460,7 @@ def owner_download_evidence(evidence_id: str, owner=Depends(current_owner)):
 def owner_add_custody_note(
     evidence_id: str,
     payload: EvidenceCustodyNote,
+    response: Response,
     owner=Depends(current_owner),
 ):
     try:
@@ -460,6 +472,8 @@ def owner_add_custody_note(
         )
     except evidence.EvidenceError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Pragma"] = "no-cache"
     return {"evidence_id": evidence_id, "recorded": True}
 
 

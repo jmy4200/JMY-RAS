@@ -6,7 +6,12 @@ from types import SimpleNamespace
 
 import pytest
 
-from host_agent.agent import build_host_info, load_or_create_token, validate_bind_address
+from host_agent.agent import (
+    build_host_info,
+    load_or_create_token,
+    resolve_bind_address,
+    validate_bind_address,
+)
 
 
 def test_agent_token_is_created_with_private_permissions(tmp_path):
@@ -56,3 +61,31 @@ def test_unassigned_tailscale_address_is_rejected(monkeypatch):
     monkeypatch.setattr("host_agent.agent.psutil.net_if_addrs", lambda: {"tailscale0": []})
     with pytest.raises(ValueError, match="not assigned"):
         validate_bind_address("100.86.190.101")
+
+
+def test_tailscale_selector_resolves_assigned_interface_address(monkeypatch):
+    monkeypatch.setattr(
+        "host_agent.agent.psutil.net_if_addrs",
+        lambda: {"tailscale0": [SimpleNamespace(family=socket.AF_INET, address="100.86.190.101")]},
+    )
+    assert resolve_bind_address("tailscale") == "100.86.190.101"
+
+
+def test_tailscale_selector_rejects_missing_interface_address(monkeypatch):
+    monkeypatch.setattr("host_agent.agent.psutil.net_if_addrs", lambda: {"tailscale0": []})
+    with pytest.raises(ValueError, match="No Tailscale IPv4 address"):
+        resolve_bind_address("tailscale")
+
+
+def test_tailscale_selector_rejects_ambiguous_interface_addresses(monkeypatch):
+    monkeypatch.setattr(
+        "host_agent.agent.psutil.net_if_addrs",
+        lambda: {
+            "tailscale0": [
+                SimpleNamespace(family=socket.AF_INET, address="100.86.190.101"),
+                SimpleNamespace(family=socket.AF_INET, address="100.86.190.102"),
+            ]
+        },
+    )
+    with pytest.raises(ValueError, match="Multiple Tailscale IPv4 addresses"):
+        resolve_bind_address("tailscale")

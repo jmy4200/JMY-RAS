@@ -21,6 +21,7 @@ const PAGE_META = {
  pairing:["Device pairing","Enroll a trusted device using a one-time code."],
  "host-agent":["Host Agent","Authenticated host health and read-only inventory."],
  owner:["Owner console","Owner-only device administration and forensic evidence."],
+ evidence:["Evidence collection","Owner-only forensic evidence intake, integrity verification, and custody records."],
  offline:["Offline notes","Create and synchronize local operational notes."],
  audit:["Security & audit","Review transport security and system safeguards."]
 };
@@ -138,7 +139,10 @@ function clearHostAgentDetails() {
   $("hostAgentSecurity").textContent = "Security details will appear after authentication.";
 }
 
+let hostAgentRefreshInFlight = false;
+
 async function refreshHostAgent() {
+  if (hostAgentRefreshInFlight) return;
   const button = $("refreshHostAgent");
   const token = $("token").value.trim();
   if (!token) {
@@ -148,9 +152,12 @@ async function refreshHostAgent() {
     return;
   }
 
+  hostAgentRefreshInFlight = true;
   button.disabled = true;
   button.textContent = "Loading…";
   $("hostAgentMessage").textContent = "Requesting authenticated health and inventory from the host agent…";
+  const checkStartedAt = performance.now();
+  const checkedAt = () => new Date().toLocaleTimeString();
   try {
     const headers = { Authorization: "Bearer " + token };
     const [health, host] = await Promise.all([
@@ -192,15 +199,22 @@ async function refreshHostAgent() {
       " · Remote command execution: " + (security.remote_command_execution ? "enabled" : "disabled");
     setHostAgentStatus(health.status === "healthy" ? "Connected" : "Degraded",
       health.status === "healthy" ? "" : "warning");
-    $("hostAgentMessage").textContent = "Host inventory updated successfully.";
+    const responseTimeMs = Math.round(performance.now() - checkStartedAt);
+    $("hostAgentMessage").textContent =
+      "Host inventory updated · Last checked " + checkedAt() +
+      " · Response time " + responseTimeMs + " ms.";
   } catch (error) {
     const invalidToken = error.message === "Invalid access token" || error.message === "Bearer token required";
     setHostAgentStatus(invalidToken ? "Authentication failed" : "Agent unavailable");
-    $("hostAgentMessage").textContent = "Could not retrieve host information: " + error.message;
+    const responseTimeMs = Math.round(performance.now() - checkStartedAt);
+    $("hostAgentMessage").textContent =
+      "Check failed · Last checked " + checkedAt() +
+      " · " + responseTimeMs + " ms · " + error.message;
     clearHostAgentDetails();
   } finally {
     button.disabled = false;
     button.textContent = "↻ Refresh";
+    hostAgentRefreshInFlight = false;
   }
 }
 
@@ -756,7 +770,19 @@ if (savedToken) {
   refreshHostAgent();
   syncQueue();
 }
-setInterval(() => { refresh(); if ($("token").value.trim()) refreshHostAgent(); syncQueue(); }, 30000);
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState !== "visible") return;
+  refresh();
+  if ($("token").value.trim()) refreshHostAgent();
+  syncQueue();
+});
+
+setInterval(() => {
+  if (document.visibilityState !== "visible") return;
+  refresh();
+  if ($("token").value.trim()) refreshHostAgent();
+  syncQueue();
+}, 30000);
 
 if ("serviceWorker" in navigator &&
     (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
